@@ -1,3 +1,0 @@
-/home/kjasman/Documents/code/school/Lecture5/Hello-World/build/CMakeFiles/main.dir
-/home/kjasman/Documents/code/school/Lecture5/Hello-World/build/CMakeFiles/edit_cache.dir
-/home/kjasman/Documents/code/school/Lecture5/Hello-World/build/CMakeFiles/rebuild_cache.dir
