@@ -1,2 +1,2 @@
-= CSC485 Code
+# CSC485 
 Assignments, lecture code & misc. templates
