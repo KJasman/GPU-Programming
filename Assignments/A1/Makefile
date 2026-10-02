@@ -1,4 +1,4 @@
-BUILD_DIR  ?= build 
+BUILD_DIR  ?= build
 BIN        := $(BUILD_DIR)/bin/a1
 
 all: build
