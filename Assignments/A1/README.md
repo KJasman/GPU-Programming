@@ -16,6 +16,6 @@ Useage:
 
 ## TODO:
 
-- 1. Complete `gpu/gpu_solution.cu`'s opposing_sort
-- 2. Implement radix sort (add to config when we get there)
-- 3. Benchmark CPU/Radix/Bitonic & discuss in video
+1. Complete `gpu/gpu_solution.cu`'s opposing_sort
+2. Implement radix sort (add to config when we get there)
+3. Benchmark CPU/Radix/Bitonic & discuss in video
