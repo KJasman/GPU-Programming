@@ -14,15 +14,15 @@
 #include "../lib/cuda_common.h"
 
 /**
- * Usage: a1 [cpu|gpu]. With no argument, runs both.
+ * Usage: a1 [cpu|gpu|radix]. With no argument, runs all.
  */
 int main( int argc, char ** argv )
 {
     // Added argument handling to allow for separate execution.
     std::string const mode = argc > 1 ? argv[ 1 ] : "all";
-    if( mode != "all" && mode != "cpu" && mode != "gpu" )
+    if( mode != "all" && mode != "cpu" && mode != "gpu" && mode != "radix" )
     {
-        std::cerr << "usage: " << argv[ 0 ] << " [cpu|gpu]" << std::endl;
+        std::cerr << "usage: " << argv[ 0 ] << " [cpu|gpu|radix]" << std::endl;
         return EXIT_FAILURE;
     }
     // End of added snippet
@@ -31,8 +31,14 @@ int main( int argc, char ** argv )
     std::size_t const switch_at = 3 * ( n >> 2 ) ;
 
     auto data = csc485b::a1::generate_uniform< element_t >( n );
-    if( mode != "gpu" ) csc485b::a1::cpu::run_cpu_baseline( data, switch_at, n );
-    if( mode != "cpu" ) csc485b::a1::gpu::run_gpu_soln( data, switch_at, n );
+    if( mode == "cpu" ) csc485b::a1::cpu::run_cpu_baseline( data, switch_at, n );
+    else if( mode == "gpu" ) csc485b::a1::gpu::run_gpu_soln( data, switch_at, n );
+    else if( mode == "radix" ) csc485b::a1::gpu::run_radix_soln( data, switch_at, n );
+    else{
+        csc485b::a1::cpu::run_cpu_baseline( data, switch_at, n );
+        csc485b::a1::gpu::run_gpu_soln( data, switch_at, n );
+        csc485b::a1::gpu::run_radix_soln( data, switch_at, n );
+    }
 
     return EXIT_SUCCESS;
 }

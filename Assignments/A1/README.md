@@ -9,13 +9,10 @@ Useage:
     make build 
     make run # run cpu and gpu solution
     make run-cpu 
-    make run-gpu 
+    make run-gpu
+    make run-radix
     make clean # clean build files
 ```
 
-
-## TODO:
-
-1. Complete `gpu/gpu_solution.cu`'s opposing_sort
-2. Implement radix sort (add to config when we get there)
-3. Benchmark CPU/Radix/Bitonic & discuss in video
+## Radix sort
+[Cuda Developer Docs](https://developer.nvidia.com/gpugems/gpugems3/part-vi-gpu-computing/chapter-39-parallel-prefix-sum-scan-cuda)

@@ -19,6 +19,9 @@ run-cpu:
 run-gpu: 
 	./$(BIN) gpu
 
+run-radix: 
+	./$(BIN) radix
+
 clean:
 	rm -rf $(BUILD_DIR) 
 

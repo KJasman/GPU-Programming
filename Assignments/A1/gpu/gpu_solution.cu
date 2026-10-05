@@ -1,7 +1,3 @@
-/**
- * The file in which you will implement your GPU solutions!
- */
-
 #include "../lib/algorithm_choices.h"
 #include    "../lib/cuda_common.h"
 

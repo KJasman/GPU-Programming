@@ -16,7 +16,8 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 find_package(CUDAToolkit REQUIRED)
 
-add_subdirectory(lib)           # a1_common: shared headers
-add_subdirectory(cpu)           # a1_cpu:    CPU baseline
-add_subdirectory(gpu)           # a1_gpu:    GPU solution
-add_subdirectory(main)          # a1:       main executable
+add_subdirectory(lib)           # a1_common:       shared headers
+add_subdirectory(cpu)           # a1_cpu:          CPU baseline
+add_subdirectory(gpu)           # a1_gpu:          GPU solution
+add_subdirectory(gpu-radix)     # a1_gpu-radix:    GPU solution for radix sort
+add_subdirectory(main)          # a1:              main executable
