@@ -7,6 +7,7 @@
 
 #include <chrono>    // for timing
 #include <iostream>  // std::cout, std::endl
+#include <math.h>  // for log, find better way to define
 
 
 namespace csc485b {
@@ -38,13 +39,58 @@ namespace csc485b {
         __global__
         void opposing_sort( element_t * data, std::size_t invert_at_pos, std::size_t num_elements )
         {
-            int const th_id = blockIdx.x * blockDim.x + threadIdx.x;
+            //LACK OF SYNCHONIZATION IS ONLY NEEDED IF THIS USES AT MOST 32 PUs! Otherwise we need synchronizing across things
+            int const thread_id = blockIdx.x * blockDim.x + threadIdx.x;
 
-            if( th_id < num_elements )
-            {
-                // IMPLEMENT ME!
+            if(thread_id> num_elements/2){
                 return;
             }
+            int i; 
+            int j; 
+            int step; 
+            int list_num;
+            int input_idx;
+            int decreasing; 
+            int stride; 
+            int list_len; 
+            int temp;
+            int cap = std::log2(num_elements);
+            for (i = 0, step = 1<<i ; i <= cap ; step <<1, ++i ){
+                list_num = thread_id >> i; 
+                decreasing = list_num % 2; // if 1, decreasing, if 0, increasing
+
+                for (j =0, stride = 1<<i; stride >= 1; stride >>1, j++){
+                    list_num = thread_id >> (i-j); 
+                    list_len = stride<<1; 
+                    input_idx = thread_id + list_num*stride; 
+                    if(decreasing){
+                        temp = data[input_idx];
+                        data[input_idx] = max(data[input_idx], data[input_idx + stride]);
+                        data[input_idx + stride] = min(temp, data[input_idx + stride]); 
+                    }else {
+                        //it is increasing
+                        temp = data[input_idx];
+                        data[input_idx] = min(data[input_idx], data[input_idx + stride]);
+                        data[input_idx + stride] = max(temp, data[input_idx + stride]);
+
+                    }
+                    
+                }
+
+            }
+            //REORDER LAST n/4
+            int pivot_thread = 3*(num_elements/2)/4; 
+            if(thread_id < pivot_thread ){//keep upper 1/4 num of threads, then "move them up" 
+                // so they align with the data we want to swap
+                return; //don't need them for this last bit, we now have 
+            }
+            int idx = thread_id + num_elements/2; // offset it so we can just use the number w/ out thinking
+            temp = data[idx]; 
+            data[idx] = data[(num_elements-1)/*to account for zero based*/ - (idx- pivot_thread)]; // if idx = pivot thread, then selected element will be the last one
+            data[(num_elements-1)/*to account for zero based*/- (idx- pivot_thread)] = temp; 
+            
+            
+
         }
 
         /**
