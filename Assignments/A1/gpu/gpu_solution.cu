@@ -4,6 +4,7 @@
 
 #include "../lib/algorithm_choices.h"
 #include    "../lib/cuda_common.h"
+//#include "../lib/cuda.h"
 
 #include <chrono>    // for timing
 #include <iostream>  // std::cout, std::endl
@@ -52,16 +53,17 @@ namespace csc485b {
             int input_idx;
             int decreasing; 
             int stride; 
-            int list_len; 
+            //int list_len; 
             int temp;
-            int cap = std::log2(num_elements);
-            for (i = 0, step = 1<<i ; i <= cap ; step <<1, ++i ){
+            int cap = 6; //TEMP hard coded variable
+            //int cap = std::log2(num_elements); //Can't use on GPU
+            for (i = 0, step = 1<<i ; i <= cap ; step = step <<1, ++i ){
                 list_num = thread_id >> i; 
                 decreasing = list_num % 2; // if 1, decreasing, if 0, increasing
 
-                for (j =0, stride = 1<<i; stride >= 1; stride >>1, j++){
+                for (j =0, stride = 1<<i; stride >= 1; stride = stride >>1, j++){
                     list_num = thread_id >> (i-j); 
-                    list_len = stride<<1; 
+                    //list_len = stride<<1; 
                     input_idx = thread_id + list_num*stride; 
                     if(decreasing){
                         temp = data[input_idx];
@@ -79,16 +81,17 @@ namespace csc485b {
 
             }
             //REORDER LAST n/4
-            int pivot_thread = 3*(num_elements/2)/4; 
-            if(thread_id < pivot_thread ){//keep upper 1/4 num of threads, then "move them up" 
-                // so they align with the data we want to swap
-                return; //don't need them for this last bit, we now have 
-            }
-            int idx = thread_id + num_elements/2; // offset it so we can just use the number w/ out thinking
-            temp = data[idx]; 
-            data[idx] = data[(num_elements-1)/*to account for zero based*/ - (idx- pivot_thread)]; // if idx = pivot thread, then selected element will be the last one
-            data[(num_elements-1)/*to account for zero based*/- (idx- pivot_thread)] = temp; 
-            
+            //int pivot_thread = 3*(num_elements/2)/4; 
+            ////keep upper 1/4 num of threads, then "move them up" 
+            //// so they align with the data we want to swap
+            //if(thread_id < pivot_thread ){
+            //    return; //don't need them for this last bit, we now have 1/4 of the og PUs
+            //}
+            //int idx = thread_id + num_elements/2; // offset it so we can just use the number w/ out thinking
+            //temp = data[idx]; 
+            //data[idx] = data[(num_elements-1)/*to account for zero based*/ - (idx- pivot_thread)]; // if idx = pivot thread, then selected element will be the last one
+            //data[(num_elements-1)/*to account for zero based*/- (idx- pivot_thread)] = temp; 
+            //
             
 
         }
