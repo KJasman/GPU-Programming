@@ -78,21 +78,6 @@ namespace csc485b {
                         //printf("Thread_id is %d, thread list is %d, Stride is %d, input index is %d, data at input_idx is %d, %d is greater than %d, and we are %d\n", thread_id, list_num, stride, input_idx, temp, max(data[input_idx], data[input_idx + stride]), min(data[input_idx], data[input_idx + stride]), decreasing);
 
 
-
-                   /* std::cout << "Thread id is " << thread_id
-                        << " Stride is " << stride
-                        << " input_idx is " << input_idx
-                        << " data at input_idx is "
-                        << temp
-                        << max(data[input_idx], data[input_idx + stride])
-                        << "is greater than "
-                        << min(data[input_idx], data[input_idx + stride])
-                        << " and we are "
-                        << (decreasing ? " Decreasing " : " Increasing");
-*/
-
-
-
                     if(decreasing){
                         data[input_idx] = max(data[input_idx], data[input_idx + stride]);
                         data[input_idx + stride] = min(temp, data[input_idx + stride]); 
@@ -107,18 +92,6 @@ namespace csc485b {
                 }
 
             }
-            //REORDER LAST n/4
-            //int pivot_thread = 3*(num_elements/2)/4; 
-            ////keep upper 1/4 num of threads, then "move them up" 
-            //// so they align with the data we want to swap
-            //if(thread_id < pivot_thread ){
-            //    return; //don't need them for this last bit, we now have 1/4 of the og PUs
-            //}
-            //int idx = thread_id + num_elements/2; // offset it so we can just use the number w/ out thinking
-            //temp = data[idx]; 
-            //data[idx] = data[(num_elements-1)/*to account for zero based*/ - (idx- pivot_thread)]; // if idx = pivot thread, then selected element will be the last one
-            //data[(num_elements-1)/*to account for zero based*/- (idx- pivot_thread)] = temp; 
-            //
             
 
         }
