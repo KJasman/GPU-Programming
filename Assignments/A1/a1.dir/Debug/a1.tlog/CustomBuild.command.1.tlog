@@ -1,0 +1,10 @@
+^C:\000AA1UVIC\SEMESTER 5B FALL 2026\CSC 485\GPU-PROGRAMMING\ASSIGNMENTS\A1\MAIN\CMAKELISTS.TXT
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SC:/000AA1UVic/Semester 5B Fall 2026/CSC 485/GPU-Programming/Assignments/A1/main" "-BC:/000AA1UVic/Semester 5B Fall 2026/CSC 485/GPU-Programming/Assignments/A1" --check-stamp-file "C:/000AA1UVic/Semester 5B Fall 2026/CSC 485/GPU-Programming/Assignments/A1/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

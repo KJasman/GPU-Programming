@@ -4,7 +4,8 @@
  */
 #pragma once
 
-#include <cuda.h>
+//#include <cuda.h>
+#include "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.4\include\cuda.h"
 
 #define CUDA_CALL(exp)                                       \
     do {                                                     \

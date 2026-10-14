@@ -6,6 +6,8 @@
 #include    "../lib/cuda_common.h"
 //#include "../lib/cuda.h"
 
+#include <cstdio>
+
 #include <chrono>    // for timing
 #include <iostream>  // std::cout, std::endl
 #include <math.h>  // for log, find better way to define
@@ -43,7 +45,7 @@ namespace csc485b {
             //LACK OF SYNCHONIZATION IS ONLY NEEDED IF THIS USES AT MOST 32 PUs! Otherwise we need synchronizing across things
             int const thread_id = blockIdx.x * blockDim.x + threadIdx.x;
 
-            if(thread_id> num_elements/2){
+            if(thread_id>= num_elements/2){
                 return;
             }
             int i; 
@@ -55,27 +57,54 @@ namespace csc485b {
             int stride; 
             //int list_len; 
             int temp;
-            int cap = 6; //TEMP hard coded variable
+            //int cap = 6; //TEMP hard coded variable
             //int cap = std::log2(num_elements); //Can't use on GPU
-            for (i = 0, step = 1<<i ; i <= cap ; step = step <<1, ++i ){
+            int pivot_thread = 3*(num_elements/2)/4; 
+
+            for (i = 0, step = 1 ; 1<<i < num_elements; step = step <<1, ++i ){
                 list_num = thread_id >> i; 
                 decreasing = list_num % 2; // if 1, decreasing, if 0, increasing
 
                 for (j =0, stride = 1<<i; stride >= 1; stride = stride >>1, j++){
+                    
                     list_num = thread_id >> (i-j); 
                     //list_len = stride<<1; 
                     input_idx = thread_id + list_num*stride; 
+                    temp = data[input_idx];
+                    //char[16] status; 
+                    //status = (decreasing) ? "Decreasing" : " Increasing";
+                    if ((stride == num_elements >> 1) && thread_id>=pivot_thread && stride <num_elements>>2) {
+                        decreasing = 1; 
+                    }
+
+                        //printf("Thread_id is %d, thread list is %d, Stride is %d, input index is %d, data at input_idx is %d, %d is greater than %d, and we are %d\n", thread_id, list_num, stride, input_idx, temp, max(data[input_idx], data[input_idx + stride]), min(data[input_idx], data[input_idx + stride]), decreasing);
+
+
+
+                   /* std::cout << "Thread id is " << thread_id
+                        << " Stride is " << stride
+                        << " input_idx is " << input_idx
+                        << " data at input_idx is "
+                        << temp
+                        << max(data[input_idx], data[input_idx + stride])
+                        << "is greater than "
+                        << min(data[input_idx], data[input_idx + stride])
+                        << " and we are "
+                        << (decreasing ? " Decreasing " : " Increasing");
+*/
+
+
+
                     if(decreasing){
-                        temp = data[input_idx];
                         data[input_idx] = max(data[input_idx], data[input_idx + stride]);
                         data[input_idx + stride] = min(temp, data[input_idx + stride]); 
                     }else {
                         //it is increasing
-                        temp = data[input_idx];
                         data[input_idx] = min(data[input_idx], data[input_idx + stride]);
                         data[input_idx + stride] = max(temp, data[input_idx + stride]);
 
                     }
+                    __syncthreads(); //find more efficient/educated way of doing this
                     
                 }
 
