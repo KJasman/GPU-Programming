@@ -1,5 +1,0 @@
-C:/000AA1UVic/Semester 5B Fall 2026/CSC 485/GPU-Programming/Assignments/A1/CMakeFiles/ALL_BUILD.dir
-C:/000AA1UVic/Semester 5B Fall 2026/CSC 485/GPU-Programming/Assignments/A1/CMakeFiles/ZERO_CHECK.dir
-C:/000AA1UVic/Semester 5B Fall 2026/CSC 485/GPU-Programming/Assignments/A1/cpu/CMakeFiles/a1_cpu.dir
-C:/000AA1UVic/Semester 5B Fall 2026/CSC 485/GPU-Programming/Assignments/A1/gpu/CMakeFiles/a1_gpu.dir
-C:/000AA1UVic/Semester 5B Fall 2026/CSC 485/GPU-Programming/Assignments/A1/main/CMakeFiles/a1.dir
