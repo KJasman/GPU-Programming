@@ -4,6 +4,8 @@
 #include <chrono>    // for timing
 #include <iostream>  // std::cout, std::endl
 
+#include <fstream> 
+
 namespace csc485b {
     namespace a1      {
         namespace cpu     {
@@ -36,7 +38,10 @@ namespace csc485b {
                     << std::chrono::duration_cast<std::chrono::nanoseconds>(cpu_end - cpu_start).count()
                     << " ns" << std::endl;
 
-            for( auto const x : data ) std::cout << x << " "; std::cout << std::endl;
+            std::ofstream outputFile;
+            outputFile.open("out/CPUoutput.txt");
+            //for( auto const x : data ) std::cout << x << " "; std::cout << std::endl;
+            for (auto const x : data) outputFile << x << " "; outputFile.close();
         }
 
         } // namespace cpu

@@ -5,3 +5,7 @@ build/
 .vscode/
 .clangd
 .cache/
+*Debug/
+*.vcxproj*
+CMakeCache.txt
+a1.*
