@@ -124,12 +124,12 @@ namespace csc485b {
             //So long as we are working with less than or equal to 48KB/KBs per element, then everything can be done in shared memory with no issues
             // Each element is 32 bits = 4 bytes, therefore we can work with up to 48000/4 = 1200 elements before we need to move out of shared data
             //There is one thread per two elements, therefore we can have up to 600 threads before we have to consider synchronization
-            //constexpr int max_shared_elements = 48000>>2;
-            //if (num_elements > max_shared_elements) {
-            //    //Just do it simply
-            //    opposing_sort_all_shared(data, invert_at_pos, num_elements);
-            //    return;
-            //}
+            constexpr int max_shared_elements = 48000>>2;
+            if (num_elements > max_shared_elements) {
+                //Just do it simply
+                opposing_sort_all_shared(data, invert_at_pos, num_elements);
+                return;
+            }
             //__shared__ element_t s_data[max_shared_elements]; // hold 
             //s_data[thread_id] = data[thread_id]; 
             //s_data[thread_id + num_elements / 2] = data[thread_id + num_elements / 2];

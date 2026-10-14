@@ -14,6 +14,8 @@ Useage:
     make clean # clean build files
 ```
 
+If on Windows, use ./run-and-diff.ps1
+
 
 ## TODO:
 
