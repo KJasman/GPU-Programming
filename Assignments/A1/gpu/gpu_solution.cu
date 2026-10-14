@@ -36,15 +36,188 @@ namespace csc485b {
         /**
         * Your solution. Should match the CPU output.
         */
-        __global__
-        void opposing_sort( element_t * data, std::uint32_t invert_at_pos, std::uint32_t num_elements )
-        {
-            //LACK OF SYNCHONIZATION IS ONLY NEEDED IF THIS USES AT MOST 32 PUs! Otherwise we need synchronizing across things
-            int const thread_id = blockIdx.x * blockDim.x + threadIdx.x;
+        /**
+        * Your solution. Should match the CPU output.
+        */
 
-            if(thread_id>= num_elements/2){
+        __device__
+        void opposing_sort_all_shared(element_t* data, std::uint32_t invert_at_pos, std::uint32_t num_elements) {
+            //ONLY TO BE USED IF N< MAX IN SHARED
+            int const thread_id = blockIdx.x * blockDim.x + threadIdx.x;
+            if (thread_id >= num_elements / 2) {
                 return;
             }
+            constexpr std::size_t BLOCK = 1024;
+            constexpr int max_shared_elements = 48000 >> 2;
+            if (num_elements > max_shared_elements) {
+                return;
+            }
+
+            __shared__ element_t s_data[max_shared_elements]; // hold 
+            s_data[thread_id] = data[thread_id];
+            s_data[thread_id + num_elements > 1] = data[thread_id + num_elements > 1];
+
+            int i;
+            int j;
+            int step;
+            int list_num;
+            int input_idx;
+            int decreasing;
+            int stride;
+            int temp;
+            int pivot_thread = 3 * (num_elements / 2) / 4;
+
+            for (i = 0, step = 1; 1 << i < num_elements; step = step << 1, ++i) {
+                list_num = thread_id >> i;
+                decreasing = list_num % 2; // if 1, decreasing, if 0, increasing
+
+                for (j = 0, stride = 1 << i; stride >= 1; stride = stride >> 1, j++) {
+
+                    list_num = thread_id >> (i - j);
+                    input_idx = thread_id + list_num * stride;
+                    temp = data[input_idx];
+
+                    if ((1 << i == num_elements >> 1) && thread_id >= pivot_thread && stride < num_elements >> 2) {
+                        decreasing = 1;
+                    }
+
+                    //printf("Thread_id is %d, thread list is %d, Stride is %d, input index is %d, data at input_idx is %d, %d is greater than %d, and we are %d\n", thread_id, list_num, stride, input_idx, temp, max(data[input_idx], data[input_idx + stride]), min(data[input_idx], data[input_idx + stride]), decreasing);
+
+
+                    if (decreasing) {
+                        s_data[input_idx] = max(s_data[input_idx], s_data[input_idx + stride]);
+                        s_data[input_idx + stride] = min(temp, s_data[input_idx + stride]);
+                    }
+                    else {
+                        //it is increasing
+                        s_data[input_idx] = min(s_data[input_idx], s_data[input_idx + stride]);
+                        s_data[input_idx + stride] = max(temp, s_data[input_idx + stride]);
+
+                    }
+                    __syncthreads(); //find more efficient/educated way of doing this
+
+                }
+
+            }
+            data[thread_id] = s_data[thread_id];
+            data[thread_id + num_elements > 1] = s_data[thread_id + num_elements > 1];
+
+        }
+        __global__
+            void opposing_sort(element_t* data, std::uint32_t invert_at_pos, std::uint32_t num_elements)
+        {
+            int const thread_id = blockIdx.x * blockDim.x + threadIdx.x;
+            if (thread_id >= num_elements / 2) {
+                return;
+            }
+            constexpr std::size_t BLOCK = 1024;
+            /* Specs for V's laptop from cudadeviceprop, important part is shared memory per block
+            
+            Number of devices : 1
+                Device Number : 0
+                Device name : NVIDIA RTX A500 Laptop GPU
+                Total global memory(Gbytes) 4.0
+                Shared memory per block(Kbytes) 48.0
+                minor - major : 6 - 8
+                Warp - size : 32
+                */
+            //So long as we are working with less than or equal to 48KB/KBs per element, then everything can be done in shared memory with no issues
+            // Each element is 32 bits = 4 bytes, therefore we can work with up to 48000/4 = 1200 elements before we need to move out of shared data
+            //There is one thread per two elements, therefore we can have up to 600 threads before we have to consider synchronization
+            constexpr int max_shared_elements = 48000>>2;
+            if (num_elements > max_shared_elements) {
+                //Just do it simply
+                opposing_sort_all_shared(data, invert_at_pos, num_elements);
+                return;
+            }
+            //__shared__ element_t s_data[max_shared_elements]; // hold 
+            //s_data[thread_id] = data[thread_id]; 
+            //s_data[thread_id + num_elements / 2] = data[thread_id + num_elements / 2];
+
+            //Max space in shared memory per thread block is 48KB = 480000bytes
+
+            int i;
+            int j;
+            int step;
+            int list_num;
+            int input_idx;
+            int decreasing;
+            int stride;
+            int temp;
+            int pivot_thread = 3 * (num_elements / 2) / 4;
+
+            for (i = 0, step = 1; 1 << i < num_elements; step = step << 1, ++i) {
+                list_num = thread_id >> i;
+                decreasing = list_num % 2; // if 1, decreasing, if 0, increasing
+
+                for (j = 0, stride = 1 << i; stride >= 1; stride = stride >> 1, j++) {
+
+                    list_num = thread_id >> (i - j);
+                    //list_len = stride<<1; 
+                    input_idx = thread_id + list_num * stride;
+                    //temp = data[input_idx];
+                    //char[16] status; 
+                    //status = (decreasing) ? "Decreasing" : " Increasing";
+                    if ((1 << i == num_elements >> 1) && thread_id >= pivot_thread && stride < num_elements >> 2) {
+                        decreasing = 1;
+                        //Should move by warp ideally
+                        //printf("have reversed\n");
+                    }
+
+                    //printf("Thread_id is %d, thread list is %d, Stride is %d, input index is %d, data at input_idx is %d, %d is greater than %d, and we are %d\n", thread_id, list_num, stride, input_idx, temp, max(data[input_idx], data[input_idx + stride]), min(data[input_idx], data[input_idx + stride]), decreasing);
+
+                //Consider only writing to global memory if there is a switch, instead of every time? 
+                //Need some way of handling shared data beyond the limit of one block
+                //Possibly read from Mmemory if input_idx is too high? But how to handle???
+                //figure out which is worse, a few lines in an if, or global memory access
+                    //Decreasing, we need to swap in the max value of the two
+                    int signflip_bitmask = (decreasing ? (((static_cast<int>(decreasing)) << 31) >> 31) : 1);
+                  
+                    int a = data[input_idx] * signflip_bitmask;
+                    int b = data[input_idx + stride] * signflip_bitmask;
+                    if (a > b) {//Could use atomic Max here if needed
+                        //Swap,regardless of if decending or ascending
+                        data[input_idx] = abs(b);
+                        data[input_idx + stride] = abs(a);
+                    }
+
+
+                    /*
+                    if (decreasing) {
+                        data[input_idx] = max(data[input_idx], data[input_idx + stride]);
+                        data[input_idx + stride] = min(temp, data[input_idx + stride]);
+                    }
+                    else {
+                        //it is increasing
+                        data[input_idx] = min(data[input_idx], data[input_idx + stride]);
+                        data[input_idx + stride] = max(temp, data[input_idx + stride]);
+                    }*/
+                    __syncthreads(); //find more efficient/educated way of doing this
+
+                }
+
+            }
+
+
+        }
+
+
+        __global__
+        void opposing_sort_global_only( element_t * data, std::uint32_t invert_at_pos, std::uint32_t num_elements )
+        {
+            
+            //LACK OF SYNCHONIZATION IS ONLY NEEDED IF THIS USES AT MOST 32 PUs! Otherwise we need synchronizing across things
+            int const thread_id = blockIdx.x * blockDim.x + threadIdx.x;
+            if (thread_id >= num_elements / 2) {
+                return;
+            }
+            //constexpr std::size_t BLOCK = 1024;
+
+            //__shared__ element_t s_data[BLOCK]; // hold 
+            //s_data[thread_id] = data[thread_id]; 
+            //s_data[thread_id + num_elements / 2] = data[thread_id + num_elements / 2];
+                                
+
             int i; 
             int j; 
             int step; 
@@ -52,10 +225,7 @@ namespace csc485b {
             int input_idx;
             int decreasing; 
             int stride; 
-            //int list_len; 
             int temp;
-            //int cap = 6; //TEMP hard coded variable
-            //int cap = std::log2(num_elements); //Can't use on GPU
             int pivot_thread = 3*(num_elements/2)/4; 
 
             for (i = 0, step = 1 ; 1<<i < num_elements; step = step <<1, ++i ){
@@ -77,10 +247,13 @@ namespace csc485b {
 
                         //printf("Thread_id is %d, thread list is %d, Stride is %d, input index is %d, data at input_idx is %d, %d is greater than %d, and we are %d\n", thread_id, list_num, stride, input_idx, temp, max(data[input_idx], data[input_idx + stride]), min(data[input_idx], data[input_idx + stride]), decreasing);
 
-
+                    //Consider only writing to global memory if there is a switch, instead of every time? 
+                    //Need some way of handling shared data beyond the limit of one block
+                    //Possibly read from Mmemory if input_idx is too high? But how to handle???
+                    //figure out which is worse, a few lines in an if, or global memory access
                     if(decreasing){
                         data[input_idx] = max(data[input_idx], data[input_idx + stride]);
-                        data[input_idx + stride] = min(temp, data[input_idx + stride]); 
+                        data[input_idx + stride] = min(temp, data[input_idx + stride]);
                     }else {
                         //it is increasing
                         data[input_idx] = min(data[input_idx], data[input_idx + stride]);
@@ -106,7 +279,7 @@ namespace csc485b {
             // Kernel launch configurations. Feel free to change these.
             // This is set to maximise the size of a thread block on a T4, but it hasn't
             // been tuned. It's not known if this is optimal.
-            std::uint32_t const threads_per_block = 1024;
+            std::uint32_t const threads_per_block = 1024; //Same for Victoria's GPU (A500)
             std::uint32_t const num_blocks =  ( n + threads_per_block - 1 ) / threads_per_block;
 
             // Allocate arrays on the device/GPU
