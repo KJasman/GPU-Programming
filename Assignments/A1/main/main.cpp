@@ -58,7 +58,7 @@ int main( int argc, char ** argv )
     }
     // End of added snippet
 
-    std::size_t const n = 1024;
+    std::size_t const n = 1<<20;
     std::size_t const switch_at = 3 * ( n >> 2 ) ;
 
     auto data = csc485b::a1::generate_uniform< element_t >( n );

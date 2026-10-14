@@ -160,6 +160,7 @@ namespace csc485b {
                     //status = (decreasing) ? "Decreasing" : " Increasing";
                     if ((1 << i == num_elements >> 1) && thread_id >= pivot_thread && stride < num_elements >> 2) {
                         decreasing = 1;
+                        //Should move by warp ideally
                         //printf("have reversed\n");
                     }
 
@@ -171,23 +172,18 @@ namespace csc485b {
                 //figure out which is worse, a few lines in an if, or global memory access
                     //Decreasing, we need to swap in the max value of the two
                     int signflip_bitmask = (decreasing ? (((static_cast<int>(decreasing)) << 31) >> 31) : 1);
-                    //if (decreasing) {
-                    //    //printf("We are decreasing, bit mask is %x flipped and unflipped verstions of each value are %d -> %d, %d -> %d \n", signflip_bitmask,static_cast<int>((data[input_idx] ^ 0xFFFF + 1)| signflip_bitmask), data[input_idx], static_cast<int>(data[input_idx + stride] | signflip_bitmask), data[input_idx+stride]);
-                    //    //printf("We are decreasing, bit mask is %x flipped and unflipped verstions of each value are %d -> %d, %d -> %d \n", signflip_bitmask,(data[input_idx]*signflip_bitmask ), data[input_idx], static_cast<int>(data[input_idx + stride] | signflip_bitmask), data[input_idx+stride]);
-
-                    //}
+                  
                     int a = data[input_idx] * signflip_bitmask;
                     int b = data[input_idx + stride] * signflip_bitmask;
-                    if (a > b) {
+                    if (a > b) {//Could use atomic Max here if needed
                         //Swap,regardless of if decending or ascending
                         data[input_idx] = abs(b);
                         data[input_idx + stride] = abs(a);
-
                     }
 
 
-
-                    /*if (decreasing) {
+                    /*
+                    if (decreasing) {
                         data[input_idx] = max(data[input_idx], data[input_idx + stride]);
                         data[input_idx + stride] = min(temp, data[input_idx + stride]);
                     }
