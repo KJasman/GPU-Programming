@@ -7,6 +7,7 @@
 //#include "../lib/cuda.h"
 
 #include <cstdio>
+#include <fstream> 
 
 #include <chrono>    // for timing
 #include <iostream>  // std::cout, std::endl
@@ -168,7 +169,10 @@ namespace csc485b {
                     << std::chrono::duration_cast<std::chrono::nanoseconds>(kernel_end - kernel_start).count()
                     << " ns" << std::endl;
 
-            for( auto const x : data ) std::cout << x << " "; std::cout << std::endl;
+            //for( auto const x : data ) std::cout << x << " "; std::cout << std::endl
+            std::ofstream outputFile;
+            outputFile.open("out/GPUoutput.txt");
+            for (auto const x : data) outputFile << x << " "; outputFile << std::endl;
         }
 
         } // namespace gpu
