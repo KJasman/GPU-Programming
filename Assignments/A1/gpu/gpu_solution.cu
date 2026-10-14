@@ -124,6 +124,8 @@ namespace csc485b {
             // Time the execution of the kernel that you implemented
             auto const kernel_start = std::chrono::high_resolution_clock::now();
             opposing_sort<<< num_blocks, threads_per_block>>>( d_data, switch_at, n );
+            cudaDeviceSynchronize(); // Google suggests sync before end timing for accuracy.
+
             auto const kernel_end = std::chrono::high_resolution_clock::now();
             CHECK_ERROR("Executing kernel on device");
 
@@ -133,7 +135,6 @@ namespace csc485b {
             CHECK_ERROR("Transferring result back to host");
             cudaFree( d_data );
             CHECK_ERROR("Freeing device memory");
-
             std::cout << "GPU Solution time: "
                     << std::chrono::duration_cast<std::chrono::nanoseconds>(kernel_end - kernel_start).count()
                     << " ns" << std::endl;
