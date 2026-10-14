@@ -73,8 +73,9 @@ namespace csc485b {
                     temp = data[input_idx];
                     //char[16] status; 
                     //status = (decreasing) ? "Decreasing" : " Increasing";
-                    if ((stride == num_elements >> 1) && thread_id>=pivot_thread && stride <num_elements>>2) {
+                    if ((1<<i == num_elements >> 1) && thread_id>=pivot_thread && stride <num_elements>>2) {
                         decreasing = 1; 
+                        //printf("have reversed\n");
                     }
 
                         //printf("Thread_id is %d, thread list is %d, Stride is %d, input index is %d, data at input_idx is %d, %d is greater than %d, and we are %d\n", thread_id, list_num, stride, input_idx, temp, max(data[input_idx], data[input_idx + stride]), min(data[input_idx], data[input_idx + stride]), decreasing);
