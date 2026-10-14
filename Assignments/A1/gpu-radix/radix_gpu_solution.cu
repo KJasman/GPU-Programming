@@ -117,11 +117,6 @@ namespace csc485b {
             // 1536 threads max for 5080. 
             std::size_t const threads_per_block = BLOCK;
             std::size_t const num_blocks =  ( n + threads_per_block - 1 ) / threads_per_block;
-            // TODO: Add support for multiple blocks
-            if (n>BLOCK){
-                std::cerr<<"Only support single block atm" << std::endl;
-                return; 
-            }
 
             // Allocate arrays on the device/GPU
             element_t * d_data;
@@ -155,7 +150,9 @@ namespace csc485b {
                     << std::chrono::duration_cast<std::chrono::nanoseconds>(kernel_end - kernel_start).count()
                     << " ns" << std::endl;
             std::ofstream outputFile;
+            
             outputFile.open("out/RADutput.txt");
+            outputFile.close();
             //for( auto const x : data ) std::cout << x << " "; std::cout << std::endl;
             for (auto const x : data) outputFile << x << " "; outputFile.close();
         }
