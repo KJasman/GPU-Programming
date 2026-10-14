@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <fstream> 
+#include <filesystem>
 
 #include <chrono>    // for timing
 #include <iostream>  // std::cout, std::endl
@@ -140,7 +141,9 @@ namespace csc485b {
 
             //for( auto const x : data ) std::cout << x << " "; std::cout << std::endl
             std::ofstream outputFile;
+            if( !std::filesystem::exists("out") ) std::filesystem::create_directory("out"); 
             outputFile.open("out/GPUoutput.txt");
+            outputFile.close();
             for (auto const x : data) outputFile << x << " "; outputFile << std::endl;
         }
 

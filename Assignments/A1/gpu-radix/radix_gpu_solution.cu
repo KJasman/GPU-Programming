@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <iostream>  // std::cout, std::endl
 #include <fstream>
+#include <filesystem>
 
 
 namespace csc485b {
@@ -150,7 +151,10 @@ namespace csc485b {
                     << std::chrono::duration_cast<std::chrono::nanoseconds>(kernel_end - kernel_start).count()
                     << " ns" << std::endl;
             std::ofstream outputFile;
+            
+            if( !std::filesystem::exists("out") ) std::filesystem::create_directory("out"); 
             outputFile.open("out/RADutput.txt");
+            outputFile.close();
             //for( auto const x : data ) std::cout << x << " "; std::cout << std::endl;
             for (auto const x : data) outputFile << x << " "; outputFile.close();
         }
