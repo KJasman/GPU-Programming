@@ -34,7 +34,7 @@ int main( int argc, char ** argv )
     if( mode == "cpu" ) csc485b::a1::cpu::run_cpu_baseline( data, switch_at, n );
     else if( mode == "gpu" ) csc485b::a1::gpu::run_gpu_soln( data, switch_at, n );
     else if( mode == "radix" ) csc485b::a1::gpu::run_radix_soln( data, switch_at, n );
-    else{
+    else{ // run all if unspecified
         csc485b::a1::cpu::run_cpu_baseline( data, switch_at, n );
         csc485b::a1::gpu::run_gpu_soln( data, switch_at, n );
         csc485b::a1::gpu::run_radix_soln( data, switch_at, n );
