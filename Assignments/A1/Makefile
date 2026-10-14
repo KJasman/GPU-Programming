@@ -16,12 +16,14 @@ build: $(BUILD_DIR)/CMakeCache.txt
 
 # Nsight Systems
 # open with nsys-ui <generated-file>
+# need to pre-pend sudo 
 nsys-gpu nsys-radix: nsys-%: build
 	mkdir -p $(PROF_DIR)
 	$(NSYS) profile --trace=cuda,nvtx --force-overwrite=true \
 		-o $(PROF_DIR)/$* ./$(BIN) $(subst radix,radix,$*)
 
 # Nsight Compute for both GPU and Radix programs
+# need to pre-pend sudo 
 ncu-gpu ncu-radix: ncu-%: build
 	mkdir -p $(PROF_DIR)
 	$(NCU) --set full --import-source yes -f \

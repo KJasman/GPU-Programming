@@ -128,7 +128,7 @@ namespace csc485b {
         * vectors to the device. Times the opposing_sort() kernel with wall time,
         * but excludes set up and tear down costs such as mallocs, frees, and memcpies.
         */
-        void run_gpu_soln( std::vector< element_t > data, std::uint32_t switch_at, std::uint32_t n )
+        void run_gpu_soln( std::vector< element_t > data, std::size_t switch_at, std::size_t n )
         {
             // Kernel launch configurations. Feel free to change these.
             // This is set to maximise the size of a thread block on a T4, but it hasn't
