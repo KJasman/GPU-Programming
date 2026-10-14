@@ -17,7 +17,11 @@ Useage:
 
 ## TODO:
 
-1. Complete `gpu/gpu_solution.cu`'s opposing_sort
+1. Complete `gpu/gpu_solution.cu`'s opposing_sort - DONE
+1.1 Handle cases of input ! = 2^x =n
+1.2 Figure out how on earth to get text highlighting so V doesn't lose her mind
+1.3 figure out how to handle bigger input
+1.4 validate V's 4am decisions about max shared space
 2. Implement radix sort (add to config when we get there)
 3. Benchmark CPU/Radix/Bitonic & discuss in video
 
