@@ -7,7 +7,7 @@
 #include <iostream> // std::cout, std::endl
 #include <string>
 #include <vector>
-
+#include <filesystem>
 #include "../lib/algorithm_choices.h"
 #include "../lib/data_generator.h"
 #include "../lib/data_types.h"
@@ -30,6 +30,8 @@ int main( int argc, char ** argv )
     std::size_t const n = 4096;
     std::size_t const switch_at = 3 * ( n >> 2 ) ;
 
+    if( !std::filesystem::exists("out") ) std::filesystem::create_directory("out"); 
+    
     auto data = csc485b::a1::generate_uniform< element_t >( n );
     if( mode == "cpu" ) csc485b::a1::cpu::run_cpu_baseline( data, switch_at, n );
     else if( mode == "gpu" ) csc485b::a1::gpu::run_gpu_soln( data, switch_at, n );

@@ -3,7 +3,6 @@
 #include <algorithm> // std::sort()
 #include <chrono>    // for timing
 #include <iostream>  // std::cout, std::endl
-#include <filesystem>
 #include <fstream> 
 
 namespace csc485b {
@@ -40,7 +39,6 @@ namespace csc485b {
 
             std::ofstream outputFile;
           
-            if( !std::filesystem::exists("out") ) std::filesystem::create_directory("out"); 
             outputFile.open("out/CPUoutput.txt");
             outputFile.close();
             //for( auto const x : data ) std::cout << x << " "; std::cout << std::endl;
