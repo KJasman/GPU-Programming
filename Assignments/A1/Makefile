@@ -42,8 +42,7 @@ run-radix:
 	./$(BIN) radix
 
 run-test:
-	./$(BIN) gpu cpu 
-	diff 'C:\000AA1UVic\Semester 5B Fall 2026\CSC 485\GPU-Programming\Assignments\A1\out'/GPUoutput.txt 'C:\000AA1UVic\Semester 5B Fall 2026\CSC 485\GPU-Programming\Assignments\A1\out'/CPUoutput.txt
+	./$(BIN) && diff out/CPUoutput.txt out/RADutput.txt
 
 
 clean:

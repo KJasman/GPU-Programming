@@ -142,8 +142,9 @@ namespace csc485b {
             std::ofstream outputFile;
 
             outputFile.open("out/GPUoutput.txt");
-            outputFile.close();
             for (auto const x : data) outputFile << x << " "; outputFile << std::endl;
+            outputFile.close();
+
         }
 
         } // namespace gpu
