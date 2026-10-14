@@ -9,7 +9,8 @@ Useage:
     make build 
     make run # run cpu and gpu solution
     make run-cpu 
-    make run-gpu 
+    make run-gpu
+    make run-radix
     make clean # clean build files
 ```
 
