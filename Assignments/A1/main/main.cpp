@@ -9,6 +9,7 @@
 #include <vector>
 #include <filesystem>
 #include <stdio.h>
+#include <cmath>
 
 
 #include "../lib/algorithm_choices.h"
@@ -62,6 +63,7 @@ int main( int argc, char ** argv )
     std::size_t const switch_at = 3 * ( n >> 2 ) ;
 
     if( !std::filesystem::exists("out") ) std::filesystem::create_directory("out"); 
+    printf("Input size is %zd = 2^%f\n", n, log2(n));
     
     auto data = csc485b::a1::generate_uniform< element_t >( n );
     if( mode == "cpu" ) csc485b::a1::cpu::run_cpu_baseline( data, switch_at, n );
