@@ -5,3 +5,17 @@ build/
 .vscode/
 .clangd
 .cache/
+
+# Cleaning up Victoria 's Visual Studio files 
+# allow for working with in-source build
+*.vcxproj
+*.sln
+CMakeCache.txt
+cmake_install.cmake
+a1.*
+a1_*
+x64/
+bin/
+CMakeSettings.json
+CMakeFiles/
+Debug/
