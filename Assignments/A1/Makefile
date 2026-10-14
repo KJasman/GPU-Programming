@@ -1,5 +1,9 @@
 BUILD_DIR  ?= build
 BIN        := $(BUILD_DIR)/bin/a1
+# for enabling/disabling nsight and ncu profiling
+NSYS       ?= nsys
+NCU        ?= ncu
+PROF_DIR   ?= $(BUILD_DIR)/prof
 
 all: build
 
@@ -10,6 +14,19 @@ $(BUILD_DIR)/CMakeCache.txt:
 build: $(BUILD_DIR)/CMakeCache.txt
 	cmake --build $(BUILD_DIR) --target a1 --parallel
 
+# Nsight Systems
+# open with nsys-ui <generated-file>
+nsys-gpu nsys-radix: nsys-%: build
+	mkdir -p $(PROF_DIR)
+	$(NSYS) profile --trace=cuda,nvtx --force-overwrite=true \
+		-o $(PROF_DIR)/$* ./$(BIN) $(subst radix,radix,$*)
+
+# Nsight Compute for both GPU and Radix programs
+ncu-gpu ncu-radix: ncu-%: build
+	mkdir -p $(PROF_DIR)
+	$(NCU) --set full --import-source yes -f \
+		-o $(PROF_DIR)/$* ./$(BIN) $*
+
 run: 
 	./$(BIN)
 
@@ -19,7 +36,11 @@ run-cpu:
 run-gpu: 
 	./$(BIN) gpu
 
+run-radix: 
+	./$(BIN) radix
+
+
 clean:
 	rm -rf $(BUILD_DIR) 
 
-.PHONY: all build run run-cpu run-gpu clean
+.PHONY: all build run run-cpu run-gpu run-radix nsys-gpu nsys-radix ncu-gpu ncu-radix clean

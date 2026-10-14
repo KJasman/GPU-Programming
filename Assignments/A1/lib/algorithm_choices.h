@@ -16,6 +16,7 @@ namespace csc485b {
         namespace gpu {
 
         void run_gpu_soln( std::vector< element_t > data, std::size_t switch_at, std::size_t n );
+        void run_radix_soln( std::vector< element_t > data, std::size_t switch_at, std::size_t n );
 
         } // namespace gpu
     } // namespace a1

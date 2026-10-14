@@ -1,7 +1,3 @@
-/**
- * The file in which you will implement your GPU solutions!
- */
-
 #include "../lib/algorithm_choices.h"
 #include    "../lib/cuda_common.h"
 //#include "../lib/cuda.h"
@@ -23,7 +19,7 @@ namespace csc485b {
         * ensure that the GPU cache is warm too and the comparison is more fair.
         */
         __global__
-        void warm_the_gpu( element_t * data, std::size_t invert_at_pos, std::size_t num_elements )
+        void warm_the_gpu( element_t * data, std::uint32_t invert_at_pos, std::uint32_t num_elements )
         {
             int const th_id = blockIdx.x * blockDim.x + threadIdx.x;
 
@@ -40,7 +36,7 @@ namespace csc485b {
         * Your solution. Should match the CPU output.
         */
         __global__
-        void opposing_sort( element_t * data, std::size_t invert_at_pos, std::size_t num_elements )
+        void opposing_sort( element_t * data, std::uint32_t invert_at_pos, std::uint32_t num_elements )
         {
             //LACK OF SYNCHONIZATION IS ONLY NEEDED IF THIS USES AT MOST 32 PUs! Otherwise we need synchronizing across things
             int const thread_id = blockIdx.x * blockDim.x + threadIdx.x;
@@ -131,13 +127,13 @@ namespace csc485b {
         * vectors to the device. Times the opposing_sort() kernel with wall time,
         * but excludes set up and tear down costs such as mallocs, frees, and memcpies.
         */
-        void run_gpu_soln( std::vector< element_t > data, std::size_t switch_at, std::size_t n )
+        void run_gpu_soln( std::vector< element_t > data, std::uint32_t switch_at, std::uint32_t n )
         {
             // Kernel launch configurations. Feel free to change these.
             // This is set to maximise the size of a thread block on a T4, but it hasn't
             // been tuned. It's not known if this is optimal.
-            std::size_t const threads_per_block = 1024;
-            std::size_t const num_blocks =  ( n + threads_per_block - 1 ) / threads_per_block;
+            std::uint32_t const threads_per_block = 1024;
+            std::uint32_t const num_blocks =  ( n + threads_per_block - 1 ) / threads_per_block;
 
             // Allocate arrays on the device/GPU
             element_t * d_data;
