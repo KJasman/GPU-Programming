@@ -9,3 +9,4 @@ build/
 *.vcxproj*
 CMakeCache.txt
 a1.*
+.out/
