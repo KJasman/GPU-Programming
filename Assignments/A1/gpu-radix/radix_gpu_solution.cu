@@ -33,6 +33,7 @@ namespace csc485b {
                 }
                 // Need a bunch of these defined at compile-time. 
                 // know: bit width of element_t is 32
+                // Kinda think these are optimal values
                 constexpr std::uint32_t BLOCK = 256; // threads per block
                 constexpr std::uint32_t bits_sorted = 4; // 4 bits sorted per pass, so reduce 32 passed to 8. Maybe simt?
                 constexpr std::uint32_t items_per_thread = 4; // More items per thread would require more shared memory, but less threads?
@@ -83,7 +84,7 @@ namespace csc485b {
             for(std::uint32_t j = 0; j<items_per_thread; j++){
                 std::size_t i = base + threadIdx.x + j * BLOCK; // index for this thread's item
                 if(i < num_elements){
-                    std::uint32_t digit = (data[i] >> bit_offset) & bit_mask; // extract the relevant bits
+                    std::uint32_t digit = (data[i] >> bit_offset) & bit_mask; // extract the digit
                     atomicAdd(&s_histogram[digit], 1); // increment the relevant histogram
                 }
             }
@@ -132,7 +133,7 @@ namespace csc485b {
             }
             __syncthreads();
 
-            // everything before my chunk = my warp prefix + earlier lanes IN SAME WARP 
+            // everything before my chunk = keys from earlier lanes IN SAME WARP + my warp prefix 
             std::uint32_t running_sum = (warp_sum-sum) + ((warp_id > 0) ? s_warp[warp_id - 1] : 0);
 
             // write back the scanned values to global memory
@@ -145,6 +146,8 @@ namespace csc485b {
 
         /**
          * locally sort tile by current digit. WRite each key to an offsets, reversign tail on last pass; replaces hills steele 
+         TODO: This is big, maybe split into device func if time
+
          */
         __global__
         void scatter(element_t const * in, element_t * out, std::uint32_t const * offsets, std::size_t n, std::uint32_t shift, std::size_t invert_at_pos, bool last_pass){
@@ -162,6 +165,7 @@ namespace csc485b {
             std::uint32_t const valid = (remaining < tile) ? remaining : tile; // number of valid elements in this block
             
             // load data into shared memory & pad like in old radix_sort
+            // load per column (well, per thread: each thread returns column)
             for(std::uint32_t i = 0; i < items_per_thread; i++){
                 std::uint32_t j = i*BLOCK+x; // index for this thread's item
                 s_data[j] = (j < valid) ? in[j+base] : UINT32_MAX; // load data or pad with max value if not valid
@@ -169,7 +173,6 @@ namespace csc485b {
             __syncthreads();
 
             // split 
-            // TODO: This is big, maybe split into device func if time
             for(std::uint32_t i = 0; i< bits_sorted; i++){
                 std::uint32_t bit = shift + i; // current bit to sort on
 
@@ -177,7 +180,7 @@ namespace csc485b {
                 element_t data[items_per_thread]; 
                 std::uint32_t my_zeroes = 0;
                 for(std::uint32_t j = 0; j< items_per_thread; j++){
-                    data[j] = s_data[x*items_per_thread+j]; // read data from shared memory
+                    data[j] = s_data[x*items_per_thread+j]; // read data from shared memory per row 
                     my_zeroes += ((data[j] >> bit) & 1) == 0; // count zeroes in data
                 }
 
@@ -245,6 +248,9 @@ namespace csc485b {
         */
         void run_radix_soln( std::vector< element_t > data, std::size_t switch_at, std::size_t n )
         {
+            if(n==0){
+                return;
+            }
             std::uint32_t const sort_blocks = ( n + tile - 1 ) / tile; //  tile / block, realistically wont be greater than 4,294,967,295 for uint32
             std::uint32_t const histogram_size = radix_size * sort_blocks; // number of buckets * number of blocks. 
 
