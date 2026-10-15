@@ -195,15 +195,18 @@ namespace csc485b {
                     __syncthreads(); //find more efficient/educated way of doing this
 
                 }
+                j = 0; 
 
             }
             __syncthreads();
-            if (stride >= ELEMENTS_PER_BLOCK && stride <= num_elements >>1) {//all will evaluate true or all will evaluate false
-                //IF we are trying to access data outside of this block's scope AND there are still iterations to be processed 
-                data[global_thread_id * 2] = s_data[(internal_thread_id * 2)];
-                data[global_thread_id * 2 + 1] = s_data[(internal_thread_id * 2) + 1];
-                
-            }
+            //if (stride >= ELEMENTS_PER_BLOCK && stride <= num_elements >>1) {//all will evaluate true or all will evaluate false
+            //    //IF we are trying to access data outside of this block's scope AND there are still iterations to be processed 
+            //    
+            //    
+            //}
+
+            data[global_thread_id * 2] = s_data[(internal_thread_id * 2)];
+            data[global_thread_id * 2 + 1] = s_data[(internal_thread_id * 2) + 1];
             if (global_thread_id == 0) {
                 *global_i = i;
                 *global_j = j;
@@ -267,6 +270,7 @@ namespace csc485b {
                         data[input_idx + stride] = max(temp, data[input_idx + stride]);
 
                     }
+                j = 0; 
                     __syncthreads(); //find more efficient/educated way of doing this
                     
                 }
@@ -346,6 +350,8 @@ namespace csc485b {
 
                 cudaMemset(d_i, 0, sizeof(std::uint32_t));
                 cudaMemset(d_j, 0, sizeof(std::uint32_t));
+                CHECK_ERROR("assigning 0s to my indexes");
+
 
 
                                            
@@ -371,9 +377,7 @@ namespace csc485b {
                         }
                     } while ((1 << h_i) < n);
                     printf("Ran %d kernels\n", x);
-
-
-                
+                                   
                     cudaDeviceSynchronize();
 
                 cudaFree(d_i);
