@@ -146,7 +146,7 @@ namespace csc485b {
             cudaFree( d_data );
             CHECK_ERROR("Freeing device memory");
 
-            std::cout << "Cuda Radix Solution time: "
+            std::cout << "RAD Solution time: "
                     << std::chrono::duration_cast<std::chrono::nanoseconds>(kernel_end - kernel_start).count()
                     << " ns" << std::endl;
             std::ofstream outputFile;
