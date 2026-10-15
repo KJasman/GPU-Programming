@@ -17,50 +17,37 @@ Useage:
 If on Windows, use ./run-and-diff.ps1
 
 
-## TODO:
-
-1. Complete `gpu/gpu_solution.cu`'s opposing_sort - DONE
-1.1 Handle cases of input ! = 2^x =n
-1.2 Figure out how on earth to get text highlighting so V doesn't lose her mind
-1.3 figure out how to handle bigger input
-1.4 validate V's 4am decisions about max shared space
-2. Implement radix sort (add to config when we get there)
-3. Benchmark CPU/Radix/Bitonic & discuss in video
-
-## Algorithm to implement Batcher's sort
-
-Considers input array of size n, n = 2^x, x some integer
-```
-if(thread id> n/2){
-    return;
-}
-int i; 
-int j; 
-int step; 
-int list_num;
-int input_idx;
-int decreasing; 
-for (i = 0, step = 1<<i ; step < = log2 (n) ; step <<1, ++i ){
-    list_num = thread_id >> i; 
-    decreasing = list_num % 2; // if 1, decreasing, if 0, increasing
-
-    for (j =0; stride = 1<<i; stride >= 1 ; stride >>1, j++){
-        list_num = thread_id >> (i-j); 
-        list_len = stride<<1; 
-        input_idx = thread_id + list_num*stride; 
-        if(decreasing){
-            temp = input[input_idx];
-            input[input_idx] = max(input[input_idx], input[input_idx + stride])
-            input[input_idx + stride] = min(temp, input[input_idx + stride]); 
-        }else {
-            //it is increasing
-            temp = input[input_idx];
-            input[input_idx] = min(input[input_idx], input[input_idx + stride])
-            input[input_idx + stride] = max(temp, input[input_idx + stride]);
-
-        }
-        
-    }
-}
+## Exploring A1:
 
 ```
+.
+├── build
+├── CMakeLists.txt                          // Parent CMake file: orchastrates building
+├── cpu                                     // CPU sort implementation
+├── gpu                                     // opposing sort implementation
+├── gpu-radix                               // radix sort implementation
+├── lib                                     // library files provided in starter code
+├── main                                    // program orchestration, modified to accept gpu/cpu/radix args
+├── Makefile                                // Handy QoL build script. See below for instructions.
+├── out                                     // Default output dir for comparisons
+├── README.md                                   
+└── run-and-diff.ps1                        // Victoria's helper script, fast resolution to Windows/Linux conflicts 
+```
+
+## Running A1
+
+Assuming the marker is on Linux, the following options exist to run the program for your convenience. 
+It should be noted that the outputs gets sent `/out/`, in a corresponding directory:
+
+
+1. `make`, or `make all` to build full solution -- recommended.
+2. To run a specific version, e.g. "cpu", the marker may enter `make run-cpu`. Additionally,
+"radix" and "gpu" options exist for radix sort and opposing sort, respectively. 
+3. To validate the correctness of either opposing or radix sort, the marker can run `make run-test`.
+This will regenerate and diff the output. By laziness/convenice, this only diffs the Radix sort, 
+although it is trivial enough to change -- or honestly just run diff manually on said output files.
+It was easier to use this script than re-running `diff <> <>` dozens of times
+4. If the marker would like to use Nvidia's suite of ncu/nsys tools, there is a convenient way to 
+generate `.prof` files: `make ncu-<gpu | radix>`, or `make nsys-<gpu | radix>`.
+
+If the marker is on Windows, good luck :)

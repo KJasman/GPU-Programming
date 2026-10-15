@@ -386,7 +386,6 @@ namespace csc485b {
             CHECK_ERROR("Transferring result back to host");
             cudaFree( d_data );
             CHECK_ERROR("Freeing device memory");
-
             std::cout << "GPU Solution time: "
                     << std::chrono::duration_cast<std::chrono::nanoseconds>(kernel_end - kernel_start).count()
                     << " ns" << std::endl;
@@ -395,8 +394,9 @@ namespace csc485b {
             std::ofstream outputFile;
 
             outputFile.open("out/GPUoutput.txt");
-            outputFile.close();
             for (auto const x : data) outputFile << x << " "; outputFile << std::endl;
+            outputFile.close();
+
         }
 
         } // namespace gpu
