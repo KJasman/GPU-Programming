@@ -48,7 +48,6 @@ namespace csc485b {
         __global__
         void opposing_sort_all_shared(element_t* data, std::uint32_t invert_at_pos, std::uint32_t num_elements) {
             //ONLY TO BE USED IF N< MAX IN SHARED
-            constexpr std::size_t BLOCK = 1024;
 
             int const thread_id = blockIdx.x * blockDim.x + threadIdx.x;
             if (thread_id >= BLOCK) {
@@ -275,10 +274,11 @@ namespace csc485b {
                 if (stride >= ELEMENTS_PER_BLOCK && stride <= num_elements >> 1) {//all will evaluate true or all will evaluate false
                     //IF we are no longer trying to access data outside of this block's scope AND there are still iterations to be processed 
 
-                    if (thread_id == 0) {
-                        *global_i = i;
-                        *global_j = j;
-                    }
+                    
+                }
+                if (thread_id == 0) {
+                    *global_i = i;
+                    *global_j = j;
                 }
 
             }
@@ -298,7 +298,7 @@ namespace csc485b {
             // Kernel launch configurations. Feel free to change these.
             // This is set to maximise the size of a thread block on a T4, but it hasn't
             // been tuned. It's not known if this is optimal.
-            std::uint32_t const threads_per_block = BLOCK>>1; //Same for Victoria's GPU (A500)
+            std::uint32_t const threads_per_block = BLOCK; //Same for Victoria's GPU (A500)
             std::uint32_t const num_blocks =  ( n + threads_per_block - 1 ) / threads_per_block;
 
             
@@ -323,19 +323,21 @@ namespace csc485b {
             
             if (n <= threads_per_block << 2) {
                 opposing_sort_all_shared << < num_blocks, threads_per_block >> > (d_data, switch_at, n);
-                printf("Running shared only because n<=1024\n");
+                //printf("Running shared only because n<=1024\n");
 
             }else{
-                printf("Running opposing sort because n > 1024\n");
+                //printf("Running opposing sort because n > 1024\n");
 
                 std::uint32_t* d_i;
                 std::uint32_t* d_j;
                 cudaError_t err = cudaMalloc((void**)&d_i, sizeof(std::uint32_t));
                 if (err != cudaSuccess) {
-                    printf("Malloc error abort\n");
+                    printf("Making Variables\n");
                     return;
                 }
                 err = cudaMalloc((void**)&d_j, sizeof(std::uint32_t));
+                CHECK_ERROR("Making variables");
+
                 if (err != cudaSuccess) {
                     printf("Malloc error abort\n"); 
                     return; 
@@ -352,6 +354,7 @@ namespace csc485b {
                
                     do {
                         opposing_sort << < num_blocks, threads_per_block >> > (d_data, switch_at, n, d_i, d_j);
+                        x++; 
                         cudaDeviceSynchronize();
                         cudaMemcpy(&h_i, d_i, sizeof(h_i), cudaMemcpyDeviceToHost);//implicit sync apparently
 
@@ -359,13 +362,15 @@ namespace csc485b {
                             
                             opposing_sort_global_only << < num_blocks, threads_per_block >> > (d_data, switch_at, n, d_i, d_j);
                             cudaDeviceSynchronize();
+                            x++;
 
                         }
-                        x++; 
+                         
                         if ((1<<x) > n) {
                             break; 
                         }
                     } while ((1 << h_i) < n);
+                    printf("Ran %d kernels\n", x);
 
 
                 
