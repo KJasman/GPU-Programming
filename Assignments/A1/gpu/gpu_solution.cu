@@ -115,7 +115,7 @@ namespace csc485b {
 
         }
         __global__
-            void opposing_sort(element_t* data, std::uint32_t invert_at_pos, std::uint32_t num_elements, std::uint32_t * global_i, std::uint32_t * global_j)
+            void opposing_sort(element_t* data, std::uint32_t invert_at_pos, std::uint32_t num_elements, std::uint32_t i, std::uint32_t j)
         {
             int const global_thread_id = blockIdx.x * blockDim.x + threadIdx.x;
             int const internal_thread_id =  threadIdx.x;
@@ -140,8 +140,7 @@ namespace csc485b {
             //There is one thread per two elements, therefore we can have up to 600 threads before we have to consider synchronization
            
             //Max space in shared memory per thread block is 48KB = 480000bytes
-            std::uint32_t i = *global_i; 
-            std::uint32_t j = *global_j;
+            
             int list_num;
             int input_idx;
             int decreasing;
@@ -159,10 +158,10 @@ namespace csc485b {
             s_data[internal_thread_id * 2 + 1] = data[global_thread_id * 2 + 1];
 
 
-            for (  ; (biggest_stride = 1 << i) < num_elements && biggest_stride  < ELEMENTS_PER_BLOCK; ++i) {
+            for (  ; ((biggest_stride = 1 << i) < num_elements && biggest_stride  < ELEMENTS_PER_BLOCK) ; ++i) {
                 list_num = internal_thread_id >> i;
                 decreasing = list_num % 2; // if 1, decreasing, if 0, increasing
-                for ( stride = 1 << i; stride >= 1; stride = stride >> 1, j++) {
+                for ( stride = 1 << (i-j); stride >= 1; stride = stride >> 1, j++) {
                     
                     list_num = (internal_thread_id >> (i - j));
                     input_idx = (internal_thread_id + list_num * stride);
@@ -198,6 +197,7 @@ namespace csc485b {
                 j = 0; 
 
             }
+            i = 0;
             __syncthreads();
             //if (stride >= ELEMENTS_PER_BLOCK && stride <= num_elements >>1) {//all will evaluate true or all will evaluate false
             //    //IF we are trying to access data outside of this block's scope AND there are still iterations to be processed 
@@ -207,11 +207,7 @@ namespace csc485b {
 
             data[global_thread_id * 2] = s_data[(internal_thread_id * 2)];
             data[global_thread_id * 2 + 1] = s_data[(internal_thread_id * 2) + 1];
-            if (global_thread_id == 0) {
-                *global_i = i;
-                *global_j = j;
-
-            }
+           
             __syncthreads();
             return;
             
@@ -221,7 +217,7 @@ namespace csc485b {
 
 
         __global__
-        void opposing_sort_global_only( element_t * data, std::uint32_t invert_at_pos, std::uint32_t num_elements, std::uint32_t * global_i, std::uint32_t* global_j)
+        void opposing_sort_global_only( element_t * data, std::uint32_t invert_at_pos, std::uint32_t num_elements, std::uint32_t i, std::uint32_t j)
         {
             
             int const thread_id = blockIdx.x * blockDim.x + threadIdx.x;
@@ -229,8 +225,7 @@ namespace csc485b {
                 return;
             }
                                 
-            int i = *global_i; 
-            int j = *global_j; 
+            
             int list_num;
             int input_idx;
             int decreasing; 
@@ -238,11 +233,11 @@ namespace csc485b {
             int temp;
             int pivot_thread = 3*(num_elements/2)/4; 
 
-            for (i = *global_i;(stride = 1 << i) < num_elements && stride >= ELEMENTS_PER_BLOCK; i++ ) {
+            for (;(stride = 1 << i) < num_elements && stride >= ELEMENTS_PER_BLOCK; i++ ) {
                 list_num = thread_id >> i; 
                 decreasing = list_num % 2; // if 1, decreasing, if 0, increasing
 
-                for (j = *global_j,   stride = 1<<i; stride >= 1; stride = stride >>1, j++){
+                for ( stride = 1<<i; stride >= 1 && stride >= ELEMENTS_PER_BLOCK; stride = stride >>1, j++){
                     
                     list_num = thread_id >> (i-j); 
                     //list_len = stride<<1; 
@@ -270,23 +265,20 @@ namespace csc485b {
                         data[input_idx + stride] = max(temp, data[input_idx + stride]);
 
                     }
-                j = 0; 
+               
                     __syncthreads(); //find more efficient/educated way of doing this
                     
                 }
+                j = 0;
 
-                if (stride >= ELEMENTS_PER_BLOCK && stride <= num_elements >> 1) {//all will evaluate true or all will evaluate false
-                    //IF we are no longer trying to access data outside of this block's scope AND there are still iterations to be processed 
+                //if (stride >= ELEMENTS_PER_BLOCK && stride <= num_elements >> 1) {//all will evaluate true or all will evaluate false
+                //    //IF we are no longer trying to access data outside of this block's scope AND there are still iterations to be processed 
 
-                    
-                }
-                if (thread_id == 0) {
-                    *global_i = i;
-                    *global_j = j;
-                }
-
+                //    
+                //}
+                 
             }
-            
+            i = 0;
 
         }
 
@@ -332,7 +324,7 @@ namespace csc485b {
             }else{
                 //printf("Running opposing sort because n > 1024\n");
 
-                std::uint32_t* d_i;
+                /* std::uint32_t* d_i;
                 std::uint32_t* d_j;
                 cudaError_t err = cudaMalloc((void**)&d_i, sizeof(std::uint32_t));
                 if (err != cudaSuccess) {
@@ -345,45 +337,59 @@ namespace csc485b {
                 if (err != cudaSuccess) {
                     printf("Malloc error abort\n"); 
                     return; 
-                }
-
-
-                cudaMemset(d_i, 0, sizeof(std::uint32_t));
-                cudaMemset(d_j, 0, sizeof(std::uint32_t));
-                CHECK_ERROR("assigning 0s to my indexes");
+                }*/
 
 
 
-                                           
-                std::uint32_t h_i;
                 int x = 0; 
+                std::uint32_t i = 0; 
+                std::uint32_t j = 0;
+                std::uint32_t stride = 0;
+
+
+                
+               /* while (1 << i < n || (1<<(i-j))>1) {
+                    opposing_sort << < num_blocks, threads_per_block >> > (d_data, switch_at, n, i, j);
+                    for (; ( 1 << i) < n && (1 << i) < ELEMENTS_PER_BLOCK; ++i) {
+                        
+                    }
+                    opposing_sort_global_only << < num_blocks, threads_per_block >> > (d_data, switch_at, n, i, 0);
+                    for (;(stride = 1 << i) < n && stride >= ELEMENTS_PER_BLOCK; i++) {
+                        
+                        for (stride = 1 << i; stride >= 1 && stride >= ELEMENTS_PER_BLOCK; stride = stride >> 1, j++) {
+                        }
+                    }
+                    printf("i is %d, j is %d\n", i, j); 
+                                        
+
+                }*/
                
                     do {
-                        opposing_sort << < num_blocks, threads_per_block >> > (d_data, switch_at, n, d_i, d_j);
+                        opposing_sort << < num_blocks, threads_per_block >> > (d_data, switch_at, n, i, j);
+                        
+                        i = log2(ELEMENTS_PER_BLOCK); 
                         x++; 
                         cudaDeviceSynchronize();
-                        cudaMemcpy(&h_i, d_i, sizeof(h_i), cudaMemcpyDeviceToHost);//implicit sync apparently
 
-                        if ((1 << h_i) < n) {
+
+                        if ((1 << i) < n) {
+                            j = 0; 
                             
-                            opposing_sort_global_only << < num_blocks, threads_per_block >> > (d_data, switch_at, n, d_i, d_j);
+                            opposing_sort_global_only << < num_blocks, threads_per_block >> > (d_data, switch_at, n, i, j);
                             cudaDeviceSynchronize();
+                            j = log2(ELEMENTS_PER_BLOCK) - 1; 
+                             
                             x++;
 
                         }
                          
-                        if ((1<<x) > n) {
-                            break; 
+                        if ((1<<x) > n  ) {
+                            break; //IF this happens, something went wrong
                         }
-                    } while ((1 << h_i) < n);
+                    } while ((1 << i) < n && 1 << (i - j) >= 1);
                     printf("Ran %d kernels\n", x);
                                    
                     cudaDeviceSynchronize();
-
-                cudaFree(d_i);
-                CHECK_ERROR("Freeing device memory");
-                cudaFree(d_j);
-                CHECK_ERROR("Freeing device memory");
             }
             
             auto const kernel_end = std::chrono::high_resolution_clock::now();
