@@ -1,8 +1,3 @@
-/**
- * Driver for the benchmark comparison. Generates random data,
- * runs the CPU baseline, and then runs your code.
- */
-
 #include <chrono>   // for timing
 #include <iostream> // std::cout, std::endl
 #include <iterator> // std::ostream_iterator
