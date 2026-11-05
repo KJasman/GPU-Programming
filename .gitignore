@@ -9,3 +9,4 @@ build/
 CMakeCache.txt
 a1.*
 out/
+.clangd
