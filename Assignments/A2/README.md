@@ -1,6 +1,6 @@
 # Sudo code for each section
 
-```If E > (threshold based on V):
+If E > (threshold based on V):
 then this is a dense graph, (else, treat as sparse graph) and we need to make an adjacency matrix from the list of edges. 
 Create a V x V matrix and initialize it to zero
 Kernel 1: 
@@ -21,6 +21,8 @@ Because for an undirected graph the adjaceny matrix is symetric, we could get aw
 
 Assuming a 1D array, then we will need to be able to convert from numbers to (i,j) indicies to check if they are diagonals, and from (i,j) to number to be able to fill the array in in the first place. 
 
+Then, instead of assigning a chunk of an array to a block, we instead assign a horizontal section, eg number 0-x, to a block. Determining what information from the original array it will need might be more complicated, but I'm not sure
+
 
 # Conversions
 
@@ -32,3 +34,5 @@ here we just do number = i * v + j.
 
 j = number % V
 i = (int)(number / V ) (integer division)
+
+

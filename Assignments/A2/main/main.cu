@@ -1,4 +1,5 @@
 #include <chrono>   // for timing
+#include <cstdint>
 #include <iostream> // std::cout, std::endl
 #include <iterator> // std::ostream_iterator
 #include <vector>
@@ -8,6 +9,8 @@
 
 #include "data_generator.h"
 #include "data_types.h"
+
+
 
 /**
  * Runs timing tests on a CUDA graph implementation.
