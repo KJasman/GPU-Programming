@@ -1,5 +1,4 @@
-// #include <__clang_cuda_runtime_wrapper.h>
-#include <__clang_cuda_builtin_vars.h>
+
 #include <cstddef>  // std::size_t type
 #include <cstdint>
 
@@ -22,6 +21,21 @@ struct DenseGraph
   __device__ __host__ __forceinline__
   std::size_t matrix_size() const { return n * n; }
 };
+/*
+
+Optemization ideas that I will *LEAVE ALONE UNTIL I NEED THEM AND NOT TRY AND IMPLEMENT FROM THE GET-GO!*
+
+Use balloting to get the value of the rows of the inital array. We can store these in int2s, where the 
+first 32 bit value stores the value of 32 squares, and the second stores the address, OR we can make an 
+array and note their location via the index
+
+We can use warps and any_ warp primatives to check the values after multiplication (OR), which would return 1
+if any of those 32 values that were multiplied were 1. 
+
+We can assign each block a single row of input output, and then iterate "down" to make use of temporal locality 
+(this becomes sequential, but massively reduces the memory overhead) 
+*/
+
 
 
 
@@ -44,15 +58,15 @@ void build_graph( DenseGraph g, edge_t const * edge_list, std::size_t m )
     
     uint32_t i = edge_list[th_id].x; 
     uint32_t j = edge_list[th_id].y;
+    uint32_t matrix_index = indiciesToNumber(i, j, g.n);
+
     uint8_t val = 1; 
     if (i == j){
       val = 0; 
-      uint32_t matrix_index = indiciesToNumber(i, j, m);
       g.adjacencyMatrix[matrix_index] = val;
     }else { // again, distinctly not optemized, must figure out if it's better to have duplicate writes or branch divergence
-      uint32_t matrix_index = indiciesToNumber(i, j, m);
       g.adjacencyMatrix[matrix_index] = val;
-      uint32_t matrix_index_other_side = indiciesToNumber(j, i, m);
+      uint32_t matrix_index_other_side = indiciesToNumber(j, i, g.n);
       g.adjacencyMatrix[matrix_index_other_side] = val;
     }
 
@@ -61,15 +75,40 @@ void build_graph( DenseGraph g, edge_t const * edge_list, std::size_t m )
 
 __device__ 
 void single_thread_two_hop( DenseGraph g){
-  int const th_id = blockIdx.x * blockDim.x + threadIdx.x;
-  if(th_id >= g.n*g.n){
+  
+}
+
+/**
+  * Repopulates the adjacency matrix as a new graph that represents
+  * the two-hop neighbourhood of input graph g
+  */
+__global__
+void two_hop_reachability( DenseGraph g )
+{
+    // IMPLEMENT ME!
+    // square adjacencyMatrix
+    // then remove the diagonal and clamp values back to [0,1]
+    int THREADS_PER_CELL = 32; 
+    int const th_id = blockIdx.x * blockDim.x + threadIdx.x;
+  if(th_id >= g.n*g.n*THREADS_PER_CELL){
     return; 
   }
-  uint32_t array_index = th_id/32; // one warp per cell
-  int2 indicies = numberToIndicies( th_id, g.n);
-  
-  uint32_t i = indicies.x; 
-  uint32_t j = indicies.y; 
+  const uint32_t THREADS_PER_BLOCK = 1024; 
+
+  const uint32_t NUM_COLUMNS = 32; 
+  const uint32_t NUM_ROWS = 32/NUM_COLUMNS; 
+  const uint32_t array_index = th_id/THREADS_PER_CELL; // one warp per cell, integer division
+  const int2 base_indicies = numberToIndicies( blockIdx.x * blockDim.x, g.n);
+  const uint32_t base_array_index = (blockIdx.x * blockDim.x)/THREADS_PER_CELL;
+
+  // I want these to go from (i,j) to (i+NUM_ROWS-1, j+NUM_COLUMNS-1)
+  // uint32_t i = base_indicies.x + (array_index -base_array_index)/8; 
+  // uint32_t j = base_indicies.y + (array_index-base_array_index)%8; 
+
+  const int2 indicies = numberToIndicies( array_index, g.n);
+
+  const uint32_t i = indicies.x; 
+  const uint32_t j = indicies.y; 
 
   // TODO: find a more efficent way to only do the upper triangular section. 
 
@@ -97,6 +136,9 @@ void single_thread_two_hop( DenseGraph g){
   // 2*32*1024 = 65,536 bytes, which is still less than our max! When we need to scale up, when n = 4096, then we get
   // 2*32*4096 = 262,144 bytes, which is more than we can fit into L1 cache, therefore we will need to find an alternative
 
+  //Correction, we only have 48 KB = 48 K numbers if they are 8bits = 1 byte, then we can hold 48,000/4096 rows with the full data width of 4096
+  //  so that means we can have at most 11 rows at once. Every cell we consider needs two rows, but by grouping cells, we can maximize this
+
 
   // an optimization that would increase memory use, but decrease computes would be to assign one warp (instead of thread) per output cell. I think this would be 
   // a better result, but I am struggling to figure out the memory side of thing
@@ -117,76 +159,89 @@ void single_thread_two_hop( DenseGraph g){
   // 1024 threads/block, 32 threads/warp. 32 warps/block. With each cell being assigned to a whole thread, there are no longer coalesced reads/writes 
   // to global memory unless we do some funky shuffles before writing back, which I think would be less efficient. 
   // If we do this, we don't get coalesced reads/writes from memory though? 
-  // for later, maybe assign more than 1 thread per cell and then iterate downward to save on memcpy
 
 
 
-  // 
+  
 //THese don't have to be shared, it's just easier for now. Can change it later. 
   __shared__ uint32_t endOfRows;
   __shared__ uint32_t startOfRows;
 
   __shared__ uint32_t startOfColumns;  
   __shared__ uint32_t endOfColumns;
+  if(!upperDiagonal(base_array_index+ THREADS_PER_BLOCK/THREADS_PER_CELL, g.n)){ // Would be more efficient to just check, is j<i, but that's less readable
+      if(threadIdx.x==0){
+        printf("This block in the lower diagonal, and my thread id is %d, my array index is %d, my indicies are (%d, %d)\n", th_id, array_index, i, j);
+
+      }       
+      return; //this whole section is outside of the upper triangular area
+    }
 
 
-
-
-  
-  
-  //can use extern later to handle N being something other than 1024, for now it is hardcoded TODO make general
-uint32_t N = 1024; // TODO make the third variable passed into the kernel 
-  __shared__ uint8_t s_rows[(4+8)*1024]; //has to be all in one to save on copies, and also becuase we can only have one dynamically allocated
-  // shared memory variable for some reason
   if (threadIdx.x ==0) { //If first in block,
-    startOfRows =  indiciesToNumber(i,  0, N); 
-    startOfColumns =  indiciesToNumber(j,  0, N);
-    endOfRows = indiciesToNumber(i+N, N, N);
-  }
+     printf("I am thread 0, and my global thread id is %d, my array index is %d, my indicies are (%d, %d)\n", th_id, array_index, i, j);
+
+    startOfRows =  indiciesToNumber(i,  0, g.n); 
+    startOfColumns =  indiciesToNumber(j,  0, g.n);
+    endOfRows = indiciesToNumber(i+NUM_ROWS, g.n, g.n);
+    endOfColumns = indiciesToNumber(j+NUM_COLUMNS, g.n, g.n);
+  } 
+
+extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, and also becuase we can only have one dynamically allocated
+  // shared memory variable for some reason
+  
   __syncthreads(); 
   int copy_index = startOfRows + threadIdx.x; 
-  for(  ; copy_index <= endOfRows; copy_index+= 1024 ){// Plus number of threads per block for loop raking pattern, read the first 1024 vals, then next 1024 vals. 
+  //Start of rows is by block, and is based on the block number
+  for(  ; copy_index <= endOfRows; copy_index+= THREADS_PER_BLOCK ){// Plus number of threads per block for loop raking pattern, read the first 1024 vals, then next 1024 vals. 
     // probably will run 4 times with input of 1024, and 16 times with input of 4096
 
     s_rows[copy_index-startOfRows] = g.adjacencyMatrix[copy_index];
 
   }//copies all the rows needed for the 4*8 section of cells handled by the block. 
+  __syncthreads();//may not be needed? 
+  
   uint32_t efficientStartOfColumns = max(endOfRows, startOfColumns); // there may be overlap in what is needed, in that case, make use of the data 
-  // we have already read from memory. remember for rows we need (i, 0) to (i +4, N), and for columns we need ((j, 0) to (j+8, 0))
-  // if (j,0) comes before (i+4, N), then they actually overlap, and we can avoid duplicates. 
-  for(copy_index = efficientStartOfColumns; copy_index <= endOfColumns; copy_index += 1024){
-    s_rows[efficientStartOfColumns + threadIdx.x] = g.adjacencyMatrix[copy_index]; 
-  }//Done loading everything we need from the columns 
+  // we have already read from memory. remember for rows we need (i, 0) to (i +3, g.n), and for columns we need ((j, 0) to (j+7, 0))
+  // if (j,0) comes before (i+3, g.n), then they actually overlap, and we can avoid duplicates. 
+  for(copy_index = efficientStartOfColumns + threadIdx.x; copy_index <= endOfColumns; copy_index += THREADS_PER_BLOCK){
+    s_rows[copy_index-efficientStartOfColumns] = g.adjacencyMatrix[copy_index]; 
+  }
+  if(threadIdx.x ==0){
+      printf("Array index is %d, (%d, %d), Done loading everything we need from the columns \n", array_index, i, j); 
+    }
+
+  uint32_t startOfColumnsInShared = min(endOfRows-startOfRows +1, startOfColumns - startOfRows);
 
   __syncthreads(); 
+  int val =0; 
+  int mask = 0xffffffff;
 
+  for(int k =0; k < g.n; k +=32){//loop raking again to ensure good reads. 
+    if(threadIdx.x ==0){
+      printf("Array index is %d, (%d, %d), k is %d, val is %d\n", array_index, i, j, k, val); 
+    }
+    // for cell (i,j) multiply (i, k) * (k, j) becomes (i, k) * (j, k)
+    val |= s_rows[indiciesToNumber(i, k, g.n)-startOfRows]&s_rows[indiciesToNumber(j, k, g.n)-startOfColumnsInShared];
+    val |= __any_sync(mask, val); //apparently __active_mask() only uses threads that are exactly available for ballot, but full mask will wait
+    if(val){//If we find any path, we can exit
+      printf("Val is set to 1!\n"); 
+      break; // if any break then they all will break because they were all just given the same value for val
+      // While we don't technically have any point where we are collating the results, if any one of the rakes found a 1, we can exit, if we are in this one, 
+      // then that means the previous rake didn't have one either. 
+    }
 
-
-
-
-
-
-
-  if(upperDiagonal(th_id, g.n)){
-
-  }else{
-    //Figure out what to do here. It'd be handy to have each thread do it's own writing back, to avoid the ugly writes when we reverse the order of the indicies 
+  } 
+  __threadfence();// Yes, this is expensive, but needed for now
+  if (i==j){
+    val =0; 
   }
-
-
-}
-
-/**
-  * Repopulates the adjacency matrix as a new graph that represents
-  * the two-hop neighbourhood of input graph g
-  */
-__global__
-void two_hop_reachability( DenseGraph g )
-{
-    // IMPLEMENT ME!
-    // square adjacencyMatrix
-    // then remove the diagonal and clamp values back to [0,1]
-    return;
+  if(threadIdx.x ==0){
+  g.adjacencyMatrix[array_index] = val; 
+  g.adjacencyMatrix[indiciesToNumber(j, i, g.n)] = val;// Assign the reverse val as well
+  }
+//  __syncthreads(); 
+  return;
 }
 
 } // namespace gpu

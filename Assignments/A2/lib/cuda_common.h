@@ -33,18 +33,18 @@ __device__ uint32_t indiciesToNumber(uint32_t i, uint32_t j, uint32_t V){
     return i*V + j; 
 }
 
-__device__ int2 numberToIndicies(uint32_t thread_id, uint32_t V){
-    uint32_t j = thread_id % V; 
-    uint32_t i = (int)(thread_id / V); 
+__device__ int2 numberToIndicies(uint32_t array_id, uint32_t V){
+    uint32_t j = array_id % V; 
+    uint32_t i = (int)(array_id / V); 
     return make_int2(i, j); 
 }
 
 
-//Returns 1 if the cell in question is in the upper diagonal, not including the diagonal
+//Returns 1 if the cell in question is in the upper diagonal,  including the diagonal
 __device__ uint32_t upperDiagonal(uint32_t i, uint32_t j, uint32_t V){
-    return j>i; 
+    return j>=i; 
 }
-//Returns 1 if the cell in question is in the upper diagonal, not including the diagonal
+//Returns 1 if the cell in question is in the upper diagonal,  including the diagonal
 __device__ uint32_t upperDiagonal(uint32_t th_id, uint32_t V){
     int2 indicies = numberToIndicies(th_id, V);
     uint32_t i = indicies.x; 
