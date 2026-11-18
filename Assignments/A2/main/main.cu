@@ -28,16 +28,13 @@ void run( DeviceGraph g, csc485b::a2::edge_t const * d_edges, std::size_t m )
     // uint32_t const data_size = 1; //So we remember that this is currently only for 8 bit operations 
     uint32_t const data_size = g.n*(32+1); //So we remember that this is currently only for 8 bit operations 
 
-    
-    // this code doesn't work yet!
-    csc485b::a2::gpu::build_graph<<< num_blocks/32, threads_per_block,  data_size >>>( g, d_edges, m );
+    csc485b::a2::gpu::build_graph<<< num_blocks/32, threads_per_block>>>( g, d_edges, m );
 
 
     cudaDeviceSynchronize();
     auto const reachability_start = std::chrono::high_resolution_clock::now();
 
-    // neither does this!
-    csc485b::a2::gpu::two_hop_reachability<<< num_blocks, threads_per_block >>>( g );
+    csc485b::a2::gpu::two_hop_reachability<<< num_blocks, threads_per_block , data_size+1>>>( g );
 
     cudaDeviceSynchronize();
     auto const end = std::chrono::high_resolution_clock::now();
@@ -102,7 +99,7 @@ int main()
     using namespace csc485b;
 
     // Create input
-    std::size_t constexpr n = 32;
+    std::size_t constexpr n = 64;
     std::size_t constexpr expected_degree = n >> 1;
 
     a2::edge_list_t const graph = a2::generate_graph( n, n * expected_degree );
