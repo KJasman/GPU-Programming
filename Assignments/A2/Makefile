@@ -14,6 +14,12 @@ $(BUILD_DIR)/CMakeCache.txt:
 build: $(BUILD_DIR)/CMakeCache.txt
 	cmake --build $(BUILD_DIR) --target a2 --parallel
 
+# enable --tool racecheck, synccheck, initcheck
+sanitize: build
+	compute-sanitizer --print-limit 5 ./$(BIN) 
+# 	compute-sanitizer --print-limit 5 --tool initcheck ./$(BIN) 
+
+
 run: build
 	./$(BIN)
 
