@@ -221,8 +221,8 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
     if(threadIdx.x ==0){
       printf("Array index is %d, (%d, %d), k is %d, val is %d\n", array_index, i, j, k, val); 
     }
-    // for cell (i,j) multiply (i, k) * (k, j) becomes (i, k) * (j, k)
-    val |= s_rows[indiciesToNumber(i, k, g.n)-startOfRows]&s_rows[indiciesToNumber(j, k, g.n)-startOfColumnsInShared];
+    // for cell (i,j) (warp) multiply (i, k) * (k, j) becomes (i, k) * (j, k)
+    val |= s_rows[indiciesToNumber(i, k+threadIdx.x, g.n)-startOfRows]&s_rows[indiciesToNumber(j, k+threadIdx.x, g.n)-startOfColumnsInShared];
     val |= __any_sync(mask, val); //apparently __active_mask() only uses threads that are exactly available for ballot, but full mask will wait
     if(val){//If we find any path, we can exit
       printf("Val is set to 1!\n"); 
