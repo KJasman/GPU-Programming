@@ -3,6 +3,7 @@
 #include <iostream> // std::cout, std::endl
 #include <iterator> // std::ostream_iterator
 #include <vector>
+#include <type_traits>
 
 #include "dense_graph.h"
 #include "sparse_graph.h"
@@ -22,7 +23,7 @@ template < typename DeviceGraph >
 void run( DeviceGraph g, csc485b::a2::edge_t const * d_edges, std::size_t m )
 {
     cudaDeviceSynchronize();
-    uint32_t const threads_per_block = 1024; 
+    uint32_t const threads_per_block = 256; 
     uint32_t const threads_per_cell = 32; 
 
     uint32_t const cells_per_block = threads_per_block/threads_per_cell; 
@@ -42,7 +43,14 @@ void run( DeviceGraph g, csc485b::a2::edge_t const * d_edges, std::size_t m )
 
     csc485b::a2::gpu::two_hop_reachability<<< num_blocks, threads_per_block , data_size+1>>>( g );
 
-    CUDA_CALL(cudaDeviceSynchronize());
+    CUDA_CALL(cudaGetLastError());
+
+    // if same type, copy the scratch buffer back to the adjacency matrix
+    // constexpr to only run on if types match
+    if constexpr ( std::is_same_v< DeviceGraph, csc485b::a2::DenseGraph > )
+    {
+        CUDA_CALL( cudaMemcpy( g.adjacencyMatrix, g.scratch, sizeof( csc485b::a2::node_t ) * g.matrix_size(), cudaMemcpyDeviceToDevice ) );
+    }
     auto const end = std::chrono::high_resolution_clock::now();
 
     std::cout << "Build time: "
@@ -65,9 +73,10 @@ bool run_dense( csc485b::a2::edge_list_t const& edges, csc485b::a2::edge_t const
     using namespace csc485b;
 
     // allocate device DenseGraph
-    a2::node_t * d_matrix;
-    cudaMalloc( (void**)&d_matrix, sizeof( a2::node_t ) * n * n );
-    a2::DenseGraph d_dg{ n, d_matrix };
+    a2::node_t * d_matrix, * d_scratch;
+    cudaMalloc( (void**)&d_matrix, sizeof( a2::node_t ) * n * n ); 
+    cudaMalloc( (void**)&d_scratch, sizeof( a2::node_t ) * n * n );
+    a2::DenseGraph d_dg{ n, d_matrix, d_scratch };
 
     run( d_dg, d_edges, m );
 
@@ -80,6 +89,7 @@ bool run_dense( csc485b::a2::edge_list_t const& edges, csc485b::a2::edge_t const
 
     // clean up
     cudaFree( d_matrix );
+    cudaFree( d_scratch );
     return ok;
 }
 
@@ -108,7 +118,7 @@ int main()
     using namespace csc485b;
 
     // Create input
-    std::size_t constexpr n = 4096;
+    std::size_t constexpr n = 1024;
     std::size_t constexpr expected_degree = n >> 1;
 
     a2::edge_list_t const graph = a2::generate_graph( n, n * expected_degree );

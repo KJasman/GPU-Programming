@@ -15,7 +15,7 @@ struct DenseGraph
 {
   std::size_t n; /**< Number of nodes in the graph. */
   node_t * adjacencyMatrix; /** Pointer to an n x n adj. matrix */
-
+  node_t * scratch; // nxn buffer for two_hop reachability to write to
   /** Returns number of cells in the adjacency matrix. */
   __device__ __host__ __forceinline__
   std::size_t matrix_size() const { return n * n; }
@@ -88,7 +88,7 @@ void two_hop_reachability( DenseGraph g )
     // square adjacencyMatrix
     // then remove the diagonal and clamp values back to [0,1]
     int THREADS_PER_CELL = 32; 
-    int CELLS_PER_BLOCK = 32; 
+    int CELLS_PER_BLOCK = blockDim.x/THREADS_PER_CELL; // dynamically set based on block size, but should be a multiple of 32.
     int const th_id = blockIdx.x * blockDim.x + threadIdx.x;
   if(th_id >= g.n*g.n*THREADS_PER_CELL){
     return; 
@@ -170,15 +170,15 @@ void two_hop_reachability( DenseGraph g )
   __shared__ uint32_t startOfColumns;  
   __shared__ uint32_t endOfColumns;
   if(!upperDiagonal(base_array_index+ (THREADS_PER_BLOCK/THREADS_PER_CELL -1) , g.n)){ // Would be more efficient to just check, is j<i, but that's less readable
-      if(threadIdx.x==0){
-        printf("This block in the lower diagonal, and my thread id is %d, my array index is %d, my indicies are (%d, %d), the end of my block is at (%d, %d)\n", th_id, array_index, i, j, numberToIndicies(base_array_index+ THREADS_PER_BLOCK/THREADS_PER_CELL, g.n).x, numberToIndicies(base_array_index+ THREADS_PER_BLOCK/THREADS_PER_CELL, g.n).y);
+      // if(threadIdx.x==0){
+      //   printf("This block in the lower diagonal, and my thread id is %d, my array index is %d, my indicies are (%d, %d), the end of my block is at (%d, %d)\n", th_id, array_index, i, j, numberToIndicies(base_array_index+ THREADS_PER_BLOCK/THREADS_PER_CELL, g.n).x, numberToIndicies(base_array_index+ THREADS_PER_BLOCK/THREADS_PER_CELL, g.n).y);
 
-      }       
+      // }       
       return; //this whole section is outside of the upper triangular area
     }
 
   if (threadIdx.x ==0) { //If first in block,
-     printf("I am thread 0, and my global thread id is %d, my array index is %d, my indicies are (%d, %d)\n", th_id, array_index, i, j);
+    //  printf("I am thread 0, and my global thread id is %d, my array index is %d, my indicies are (%d, %d)\n", th_id, array_index, i, j);
 
     startOfRows =  indiciesToNumber(i,  0, g.n); 
     startOfColumns =  indiciesToNumber(j,  0, g.n);
@@ -217,9 +217,9 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
     s_rows[shared_memory_index] = g.adjacencyMatrix[copy_index]; 
   }
 
-  if(threadIdx.x ==0){
-      printf("Array index is %d, (%d, %d), Done loading everything we need from the columns \n", array_index, i, j); 
-    }
+  // if(threadIdx.x ==0){
+  //     printf("Array index is %d, (%d, %d), Done loading everything we need from the columns \n", array_index, i, j); 
+  //   }
 
   
   __syncthreads(); 
@@ -228,9 +228,9 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
     auto lane = threadIdx.x % 32;
     if(upperDiagonal( i,  j, g.n)){
       for(int k =0; k +lane < g.n; k +=32){//loop raking again to ensure good reads. 
-        if(threadIdx.x ==0){
-          printf("Array index is %d, (%d, %d), k is %d, val is %d\n", array_index, i, j, k, val); 
-        }
+        // if(threadIdx.x ==0){
+        //   printf("Array index is %d, (%d, %d), k is %d, val is %d\n", array_index, i, j, k, val); 
+        // }
         // for cell (i,j) (warp) multiply (i, k) * (k, j) becomes (i, k) * (j, k)
         val |= s_rows[indiciesToNumber(i, k+lane, g.n)-startOfRows] & s_rows[indiciesToNumber(j, k+lane, g.n)- startOfColumns + startOfColumnsInShared ];
         val |= __any_sync(mask, val); //apparently __active_mask() only uses threads that are exactly available for ballot, but full mask will wait
@@ -245,13 +245,13 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
     }else{
       return; //whole warp would return or not
     }
-  __threadfence();// Yes, this is expensive, but needed for now
-  if (i==j){
+
+    if (i==j){
     val =0; 
   }
   if((threadIdx.x)%32 ==0){
-  g.adjacencyMatrix[array_index] = val; 
-  g.adjacencyMatrix[indiciesToNumber(j, i, g.n)] = val;// Assign the reverse val as well
+  g.scratch[array_index] = val; // write to scratch to avoid race conditions.
+  g.scratch[indiciesToNumber(j, i, g.n)] = val;// Assign the reverse val as well
   }
 //  __syncthreads(); 
   return;
