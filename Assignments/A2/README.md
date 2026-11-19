@@ -1,4 +1,4 @@
-# Sudo code for each section
+# Pseudocode for each section
 
 If E > (threshold based on V):
 then this is a dense graph, (else, treat as sparse graph) and we need to make an adjacency matrix from the list of edges. 

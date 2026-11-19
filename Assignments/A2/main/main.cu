@@ -1,5 +1,6 @@
 #include <chrono>   // for timing
 #include <cstdint>
+#include <driver_types.h>
 #include <iostream> // std::cout, std::endl
 #include <iterator> // std::ostream_iterator
 #include <vector>
@@ -13,7 +14,6 @@
 #include "data_types.h"
 
 
-
 /**
  * Runs timing tests on a CUDA graph implementation.
  * Consists of independently constructing the graph and then
@@ -22,26 +22,46 @@
 template < typename DeviceGraph >
 void run( DeviceGraph g, csc485b::a2::edge_t const * d_edges, std::size_t m )
 {
+    namespace gpu = csc485b::a2::gpu; // if I have to write this out one more time I'm going to lose my mind.
+    using csc485b::a2::node_t;
+
     cudaDeviceSynchronize();
-    uint32_t const threads_per_block = 256; 
+    uint32_t const threads_per_block_dense = 256; 
+    uint32_t const threads_per_block_sparse = 1024;
     uint32_t const threads_per_cell = 32; 
 
-    uint32_t const cells_per_block = threads_per_block/threads_per_cell; 
+    uint32_t const cells_per_block = threads_per_block_dense/threads_per_cell; 
     uint32_t const totalThreads = g.n * g.n * threads_per_cell ;
-    uint32_t const num_blocks =  ( totalThreads + threads_per_block - 1 ) / threads_per_block;
+    uint32_t const num_blocks_dense =  ( totalThreads + threads_per_block_dense - 1 ) / threads_per_block_dense;
+    uint32_t const num_block_sparse = (totalThreads + threads_per_block_sparse - 1)/ threads_per_block_sparse;
+
     auto const build_start = std::chrono::high_resolution_clock::now();
     // uint32_t const data_size = 1; //So we remember that this is currently only for 8 bit operations 
     uint32_t const data_size = g.n*(cells_per_block+1); 
    
-    cudaMemset(g.adjacencyMatrix, 0, sizeof(csc485b::a2::node_t)*g.n*g.n);
+    // if sparse, else... run dense
+    // BUILD GRAPH
+    if constexpr (std::is_same_v<DeviceGraph, csc485b::a2::SparseGraph>) {
+        gpu::build_graph( g, d_edges, m);
+
+    }else{
+        // build dense
+        cudaMemset(g.adjacencyMatrix, 0, sizeof(node_t)*g.n*g.n);
+        gpu::build_graph<<< num_blocks_dense/32, threads_per_block_dense>>>( g, d_edges, m );
+    }
     
-    csc485b::a2::gpu::build_graph<<< num_blocks/32, threads_per_block>>>( g, d_edges, m );
-
-
     CUDA_CALL(cudaDeviceSynchronize());
+    // RUN REACHABILITY
     auto const reachability_start = std::chrono::high_resolution_clock::now();
+    if constexpr (std::is_same_v<DeviceGraph, csc485b::a2::SparseGraph>) {
+        //csc485b::a2::gpu::two_hop_reachability<<< num_blocks_dense, threads_per_block_dense , data_size+1>>>( g );
+        printf("reachabiltiy for sparse not supported atm");
+    
+    }else{
 
-    csc485b::a2::gpu::two_hop_reachability<<< num_blocks, threads_per_block , data_size+1>>>( g );
+        csc485b::a2::gpu::two_hop_reachability<<< num_blocks_dense, threads_per_block_dense , data_size+1>>>( g );
+    }
+    
 
     CUDA_CALL(cudaGetLastError());
 
