@@ -16,6 +16,8 @@ struct SparseGraph
   std::size_t m; /**< Number of edges in the graph. */
   node_t * neighbours_start_at; /** Pointer to an n=|V| offset array */
   node_t * neighbours; /** Pointer to an m=|E| array of edge destinations */
+    node_t * adjacencyMatrix; /** Pointer to an n x n adj. matrix */
+
 };
 
 

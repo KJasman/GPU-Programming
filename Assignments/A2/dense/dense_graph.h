@@ -206,7 +206,7 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
   //   s_rows[copy_index-efficientStartOfColumns] = g.adjacencyMatrix[copy_index]; 
   // }
   // uint32_t startOfColumnsInShared = min(endOfRows-startOfRows +1, startOfColumns - startOfRows);
-  uint32_t startOfColumnsInShared  = endOfRows-startOfColumns +1;
+  uint32_t startOfColumnsInShared  = endOfRows-startOfRows +1;
   for(copy_index = (startOfColumnsInShared) + threadIdx.x; copy_index <= endOfColumns; copy_index += THREADS_PER_BLOCK){ 
     if(threadIdx.x == 1023){
       printf("In cell (%d , %d ), Array index  %d, about to acces s_rows[%d], with copy_index = %d,  and endOfColumns at %d\n\n\n\n\n\n",
