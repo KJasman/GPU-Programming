@@ -206,13 +206,15 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
   //   s_rows[copy_index-efficientStartOfColumns] = g.adjacencyMatrix[copy_index]; 
   // }
   // uint32_t startOfColumnsInShared = min(endOfRows-startOfRows +1, startOfColumns - startOfRows);
-  uint32_t startOfColumnsInShared  = endOfRows-startOfRows +1;
-  for(copy_index = (startOfColumnsInShared) + threadIdx.x; copy_index <= endOfColumns; copy_index += THREADS_PER_BLOCK){ 
-    if(threadIdx.x == 1023){
-      printf("In cell (%d , %d ), Array index  %d, about to acces s_rows[%d], with copy_index = %d,  and endOfColumns at %d\n\n\n\n\n\n",
-                              i, j,     array_index,            (copy_index-startOfColumnsInShared), copy_index, endOfColumns);
-    }
-    s_rows[copy_index-startOfColumnsInShared] = g.adjacencyMatrix[copy_index]; 
+  uint32_t startOfColumnsInShared  = endOfRows-startOfRows +1; //zero based
+  uint32_t shared_memory_index = startOfColumnsInShared + threadIdx.x;  //destination index, also zero based
+  for(copy_index = (startOfColumns) + threadIdx.x; copy_index <= endOfColumns; shared_memory_index += THREADS_PER_BLOCK,  copy_index += THREADS_PER_BLOCK){ 
+    // if(threadIdx.x == 1023){
+    //   printf("In cell (%d , %d ), Array index  %d, about to acces s_rows[%d], with copy_index = %d,  and endOfColumns at %d\n\n\n\n\n\n",
+    //                           i, j,     array_index,            (copy_index-startOfColumnsInShared), copy_index, endOfColumns);
+    // }
+    auto result = g.adjacencyMatrix[startOfColumns]; 
+    s_rows[shared_memory_index] = result; 
   }
 
   if(threadIdx.x ==0){
@@ -230,7 +232,7 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
           printf("Array index is %d, (%d, %d), k is %d, val is %d\n", array_index, i, j, k, val); 
         }
         // for cell (i,j) (warp) multiply (i, k) * (k, j) becomes (i, k) * (j, k)
-        val |= s_rows[indiciesToNumber(i, k+lane, g.n)-startOfRows] & s_rows[indiciesToNumber(j, k+lane, g.n)-startOfColumnsInShared];
+        val |= s_rows[indiciesToNumber(i, k+lane, g.n)-startOfRows] & s_rows[indiciesToNumber(j, k+lane, g.n)- startOfColumns + startOfColumnsInShared -1 ];
         val |= __any_sync(mask, val); //apparently __active_mask() only uses threads that are exactly available for ballot, but full mask will wait
         if(val){//If we find any path, we can exit
           // printf("Val is set to 1!\n"); 

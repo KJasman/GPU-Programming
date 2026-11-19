@@ -30,7 +30,6 @@ void run( DeviceGraph g, csc485b::a2::edge_t const * d_edges, std::size_t m )
     auto const build_start = std::chrono::high_resolution_clock::now();
     // uint32_t const data_size = 1; //So we remember that this is currently only for 8 bit operations 
     uint32_t const data_size = g.n*(cells_per_block+1); 
-    int dense = 1; 
    
     cudaMemset(g.adjacencyMatrix, 0, sizeof(csc485b::a2::node_t)*g.n*g.n);
     
