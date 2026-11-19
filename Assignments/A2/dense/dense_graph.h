@@ -88,14 +88,15 @@ void two_hop_reachability( DenseGraph g )
     // square adjacencyMatrix
     // then remove the diagonal and clamp values back to [0,1]
     int THREADS_PER_CELL = 32; 
+    int CELLS_PER_BLOCK = 32; 
     int const th_id = blockIdx.x * blockDim.x + threadIdx.x;
   if(th_id >= g.n*g.n*THREADS_PER_CELL){
     return; 
   }
-  const uint32_t THREADS_PER_BLOCK = 1024; 
+  const uint32_t THREADS_PER_BLOCK = THREADS_PER_BLOCK/CELLS_PER_BLOCK; 
 
-  const uint32_t NUM_COLUMNS = 32; 
-  const uint32_t NUM_ROWS = 32/NUM_COLUMNS; 
+  const uint32_t NUM_COLUMNS = CELLS_PER_BLOCK; 
+  const uint32_t NUM_ROWS = THREADS_PER_BLOCK/NUM_COLUMNS; 
   const uint32_t array_index = th_id/THREADS_PER_CELL; // one warp per cell, integer division
   const int2 base_indicies = numberToIndicies( blockIdx.x * blockDim.x, g.n);
   const uint32_t base_array_index = (blockIdx.x * blockDim.x)/THREADS_PER_CELL;
@@ -249,7 +250,7 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
   if (i==j){
     val =0; 
   }
-  if(threadIdx.x ==0){
+  if((threadIdx.x)%32 ==0){
   g.adjacencyMatrix[array_index] = val; 
   g.adjacencyMatrix[indiciesToNumber(j, i, g.n)] = val;// Assign the reverse val as well
   }
