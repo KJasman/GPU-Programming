@@ -181,8 +181,8 @@ void two_hop_reachability( DenseGraph g )
 
     startOfRows =  indiciesToNumber(i,  0, g.n); 
     startOfColumns =  indiciesToNumber(j,  0, g.n);
-    endOfRows = indiciesToNumber(i+(NUM_ROWS-1), g.n, g.n);
-    endOfColumns = indiciesToNumber(j+(NUM_COLUMNS-1), g.n, g.n);
+    endOfRows = indiciesToNumber(i+(NUM_ROWS-1), g.n-1, g.n);
+    endOfColumns = indiciesToNumber(j+(NUM_COLUMNS-1), g.n-1, g.n);
   } 
 
 extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, and also becuase we can only have one dynamically allocated
@@ -233,7 +233,7 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
         val |= s_rows[indiciesToNumber(i, k+lane, g.n)-startOfRows] & s_rows[indiciesToNumber(j, k+lane, g.n)-startOfColumnsInShared];
         val |= __any_sync(mask, val); //apparently __active_mask() only uses threads that are exactly available for ballot, but full mask will wait
         if(val){//If we find any path, we can exit
-          printf("Val is set to 1!\n"); 
+          // printf("Val is set to 1!\n"); 
           break; // if any break then they all will break because they were all just given the same value for val
           // While we don't technically have any point where we are collating the results, if any one of the rakes found a 1, we can exit, if we are in this one, 
           // then that means the previous rake didn't have one either. 
