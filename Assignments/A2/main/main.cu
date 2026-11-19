@@ -7,6 +7,7 @@
 #include "dense_graph.h"
 #include "sparse_graph.h"
 
+#include "cpu_reference.h"
 #include "data_generator.h"
 #include "data_types.h"
 
@@ -56,9 +57,10 @@ void run( DeviceGraph g, csc485b::a2::edge_t const * d_edges, std::size_t m )
 }
 
 /**
- * Allocates space for a dense graph and then runs the test code on it.
+ * Allocates space for a dense graph, runs the test code on it,
+ * and checks the result against the CPU reference.
  */
-void run_dense( csc485b::a2::edge_t const * d_edges, std::size_t n, std::size_t m )
+bool run_dense( csc485b::a2::edge_list_t const& edges, csc485b::a2::edge_t const * d_edges, std::size_t n, std::size_t m )
 {
     using namespace csc485b;
 
@@ -72,15 +74,17 @@ void run_dense( csc485b::a2::edge_t const * d_edges, std::size_t n, std::size_t 
     // check output?
     std::vector< a2::node_t > host_matrix( d_dg.matrix_size() );
     a2::DenseGraph dg{ n, host_matrix.data() };
-    cudaMemcpy( dg.adjacencyMatrix, d_dg.adjacencyMatrix, sizeof( a2::node_t ) * d_dg.matrix_size(), cudaMemcpyDeviceToHost );
-    std::copy( host_matrix.cbegin(), host_matrix.cend(), std::ostream_iterator< a2::node_t >( std::cout, " " ) );
+    CUDA_CALL( cudaMemcpy( dg.adjacencyMatrix, d_dg.adjacencyMatrix, sizeof( a2::node_t ) * d_dg.matrix_size(), cudaMemcpyDeviceToHost ) );
+
+    bool const ok = a2::cpu::matches_reference( host_matrix, a2::cpu::two_hop( edges, n ), n );
 
     // clean up
     cudaFree( d_matrix );
+    return ok;
 }
 
 /**
- * Allocates space for a sparse graph and then runs the test code on it.
+ * Allocates space for a sparse graph and then run test
  */
 void run_sparse( csc485b::a2::edge_t const * d_edges, std::size_t n, std::size_t m )
 {
@@ -122,8 +126,8 @@ int main()
     cudaMemcpyAsync( d_edges, graph.data(), sizeof( a2::edge_t ) * m, cudaMemcpyHostToDevice );
 
     // run your code!
-    run_dense ( d_edges, n, m );
+    bool const ok = run_dense( graph, d_edges, n, m );
     // run_sparse( d_edges, n, m );
 
-    return EXIT_SUCCESS;
+    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
