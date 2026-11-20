@@ -112,7 +112,9 @@ void two_hop_reachability( DenseGraph g )
     int THREADS_PER_CELL = 32; 
     int CELLS_PER_BLOCK = blockDim.x/THREADS_PER_CELL; // dynamically set based on block size, but should be a multiple of 32.
     int const th_id = blockIdx.x * blockDim.x + threadIdx.x;
-  if(th_id >= g.n*g.n*THREADS_PER_CELL/2){
+    int32_t iterations = 4; 
+
+  if(th_id >= g.n*g.n*THREADS_PER_CELL/iterations){
     return; 
   }
   const uint32_t THREADS_PER_BLOCK = THREADS_PER_CELL* CELLS_PER_BLOCK; 
@@ -128,8 +130,7 @@ void two_hop_reachability( DenseGraph g )
   // uint32_t j = base_indicies.y + (array_index-base_array_index)%8; 
 
   const int2 indicies = numberToIndicies( array_index, g.n);
-
-  const uint32_t i = indicies.x*2; //We multiply by 2 to make better use of the memeory we already read in, this way first all the even rows run
+  const uint32_t i = indicies.x*iterations; //We multiply by 2 to make better use of the memeory we already read in, this way first all the even rows run
   //then all the odd rows, making use of the same read in data. 
   const uint32_t j = indicies.y; 
 
@@ -213,7 +214,7 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
   // shared memory variable for some reason
   
   __syncthreads(); 
-  for(int iteration =0; iteration < 2; iteration ++){
+  for(int iteration =0; iteration < iterations; iteration ++){
     if (threadIdx.x ==0) { //If first in block,
       startOfRows =  indiciesToNumber(i+iteration,  0, g.n); 
       endOfRows = indiciesToNumber(i+iteration, g.n-1, g.n);
