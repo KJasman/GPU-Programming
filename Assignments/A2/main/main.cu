@@ -201,7 +201,7 @@ int main()
     a2::edge_list_t const graph = a2::generate_graph( n, n * expected_degree );
     std::size_t const m = graph.size();
     double const density = double( m ) / ( double( n ) * n );   // cast n&m args to double for precision 
-    double threshold = 0.6; // threshold for dense vs sparse
+    double threshold = 0.5; // threshold for dense vs sparse
     printf("Graph density: %f. Running %s\n", density, density > threshold ? "dense" : "sparse");
 
     // lazily echo out input graph

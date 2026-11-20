@@ -280,7 +280,7 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
         return; //whole warp would return or not depending on if it is looking at a something upper diagonal or not. 
       }
 
-      if (i==j){ // no two hop selfloops!
+      if (i+iteration==j){ // no two hop selfloops!
         val =0; 
       }
     if((threadIdx.x)%32 ==0){//If I am lane 0. write my results back to 
