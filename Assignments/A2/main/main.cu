@@ -10,6 +10,8 @@
 #include "dense_graph.h"
 #include "sparse_graph.h"
 
+#include "cpu_reference.h"
+
 #include "data_generator.h"
 #include "data_types.h"
 
@@ -88,7 +90,7 @@ void run( DeviceGraph g, csc485b::a2::edge_t const * d_edges, std::size_t m )
 /**
  * Allocates space for a dense graph and run dense 
  */
-void run_dense( csc485b::a2::edge_list_t const& edges, csc485b::a2::edge_t const * d_edges, std::size_t n, std::size_t m )
+bool run_dense( csc485b::a2::edge_list_t const& edges, csc485b::a2::edge_t const * d_edges, std::size_t n, std::size_t m )
 {
     using namespace csc485b;
 
@@ -100,9 +102,17 @@ void run_dense( csc485b::a2::edge_list_t const& edges, csc485b::a2::edge_t const
 
     run( d_dg, d_edges, m );
 
+    // check output
+    std::vector< a2::node_t > host_matrix( d_dg.matrix_size() );
+    a2::DenseGraph dg{ n, host_matrix.data() };
+    CUDA_CALL( cudaMemcpy( dg.adjacencyMatrix, d_dg.adjacencyMatrix, sizeof( a2::node_t ) * d_dg.matrix_size(), cudaMemcpyDeviceToHost ) );
+
+    bool const ok = a2::cpu::matches_reference( host_matrix, a2::cpu::two_hop( edges, n ), n );
+
     // clean up
     cudaFree( d_matrix );
     cudaFree( d_scratch );
+    return ok;
 }
 
 
@@ -206,25 +216,35 @@ int main()
     cudaMemcpyAsync( d_edges, graph.data(), sizeof( a2::edge_t ) * m, cudaMemcpyHostToDevice );
 
 
+// // Uncomment for legit worky:
+//     if( density > threshold ){
+        
+//         run_dense( graph, d_edges, n, m );
 
-    if( density > threshold )
-        run_dense( graph, d_edges, n, m );
-    else
-        {
-            a2::edge_list_t const simple = remove_dupes( graph );
-            std::size_t const m_sparse = simple.size();
+//     }
+//     else
+//         {
+//             a2::edge_list_t const simple = remove_dupes( graph );
+//             std::size_t const m_sparse = simple.size();
 
-            a2::edge_t * d_edges_sparse;
-            cudaMalloc( (void**)&d_edges_sparse, sizeof( a2::edge_t ) * m_sparse );
-            cudaMemcpy( d_edges_sparse, simple.data(), sizeof( a2::edge_t ) * m_sparse, cudaMemcpyHostToDevice );
-            run_sparse( d_edges_sparse, n, m_sparse );
-            cudaFree( d_edges_sparse );
-        }
+//             a2::edge_t * d_edges_sparse;
+//             cudaMalloc( (void**)&d_edges_sparse, sizeof( a2::edge_t ) * m_sparse );
+//             cudaMemcpy( d_edges_sparse, simple.data(), sizeof( a2::edge_t ) * m_sparse, cudaMemcpyHostToDevice );
+//             run_sparse( d_edges_sparse, n, m_sparse );
+//             cudaFree( d_edges_sparse );
+//         }
 
-
-
+    // RUN HERE FOR DBEUGG
+    // run your code!
+    bool const ok = run_dense( graph, d_edges, n, m );
+    // run_sparse( d_edges, n, m );
     cudaFree( d_edges );
+    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+    // END DEBG
+    
+    // Uncomment for legit:
 
 
-   return 0;
+
+//    return 0;
 }
