@@ -11,6 +11,28 @@ namespace a2      {
  * A DenseGraph is optimised for a graph in which the number of edges
  * is close to n(n-1). It is represented using an adjacency matrix.
  */
+
+ 
+ /*
+    NOTE! explanation of the algorithm that this does, because I had lots and lots of ideas, not all of them got implemented/worked
+    Each output cell is handled by one warp. There are a varaible amount of warps in the block, based on how many threads are assigned per block. 
+    This is manually related to the main file, so has to be carefully done, but the variables should be the same in both
+    Blocks are assigned to a series of cells in a row to help with sequential read writes. The adjacency matrix is a 1D, symetrical array
+    and the i, j values are assigned based on the block id and the array_index (based on thread id)
+    To handle temporal locality at 4096, we switched from assigning a row of 32 cells to the block and now do 16. This means the 16*N*size of element
+    still fit into the shared memory for that block. We then instead of assigning a section of a row per block, we are assigning first a section of the row
+    and then the section immedietly below it. Because of the way the matrix works, this means that the 'columns' needed for the multiplication are the same,
+     no need for more reads from global for that, but the row changes, so we bring in just one more row. If we really wanted to, (ie if the data was the 
+     biggest bottleneck) we could do a bunch of iterations, and only need to read in 1 row at a time, but the 32 (or 16) 'columns' are the same. This would 
+     improve throughput, but does increase processing time for one kernel. 
+
+     For each output cell (warp) at i, j we multiply (by & due to it being only 1's and 0's) from (i, 0) to (i, n-1) with the column from (0, j) to (n-1, j)
+     Because the matrix is symetrical, we can actually do this with rows instead, so go through and AND (i, k) with (j, k). If any one of these 
+     is a 1, then that means that there is some two hop path. We don't care which it was, so we exit. We do this with a warp level sync. 
+
+
+    */
+ 
 struct DenseGraph
 {
   std::size_t n; /**< Number of nodes in the graph. */
@@ -107,7 +129,8 @@ void two_hop_reachability( DenseGraph g )
 
   const int2 indicies = numberToIndicies( array_index, g.n);
 
-  const uint32_t i = indicies.x; 
+  const uint32_t i = indicies.x*2; //We multiply by 2 to make better use of the memeory we already read in, this way first all the even rows run
+  //then all the odd rows, making use of the same read in data. 
   const uint32_t j = indicies.y; 
 
   // TODO: find a more efficent way to only do the upper triangular section. 
@@ -169,7 +192,7 @@ void two_hop_reachability( DenseGraph g )
 
   __shared__ uint32_t startOfColumns;  
   __shared__ uint32_t endOfColumns;
-  if(!upperDiagonal(base_array_index+ (THREADS_PER_BLOCK/THREADS_PER_CELL -1) , g.n)){ // Would be more efficient to just check, is j<i, but that's less readable
+  if(!upperDiagonal(base_array_index+ (NUM_COLUMNS -1) , g.n)){ // Would be more efficient to just check, is j<i, but that's less readable
       // if(threadIdx.x==0){
       //   printf("This block in the lower diagonal, and my thread id is %d, my array index is %d, my indicies are (%d, %d), the end of my block is at (%d, %d)\n", th_id, array_index, i, j, numberToIndicies(base_array_index+ THREADS_PER_BLOCK/THREADS_PER_CELL, g.n).x, numberToIndicies(base_array_index+ THREADS_PER_BLOCK/THREADS_PER_CELL, g.n).y);
 
@@ -180,9 +203,9 @@ void two_hop_reachability( DenseGraph g )
   if (threadIdx.x ==0) { //If first in block,
     //  printf("I am thread 0, and my global thread id is %d, my array index is %d, my indicies are (%d, %d)\n", th_id, array_index, i, j);
 
-    startOfRows =  indiciesToNumber(i,  0, g.n); 
+    // startOfRows =  indiciesToNumber(i,  0, g.n); 
     startOfColumns =  indiciesToNumber(j,  0, g.n);
-    endOfRows = indiciesToNumber(i+(NUM_ROWS-1), g.n-1, g.n);
+    // endOfRows = indiciesToNumber(i+(NUM_ROWS-1), g.n-1, g.n);
     endOfColumns = indiciesToNumber(j+(NUM_COLUMNS-1), g.n-1, g.n);
   } 
 
@@ -190,68 +213,80 @@ extern __shared__ uint8_t s_rows[]; //has to be all in one to save on copies, an
   // shared memory variable for some reason
   
   __syncthreads(); 
-  int copy_index = startOfRows + threadIdx.x; 
-  //Start of rows is by block, and is based on the block number
-  for(  ; copy_index <= endOfRows; copy_index+= THREADS_PER_BLOCK ){// Plus number of threads per block for loop raking pattern, read the first 1024 vals, then next 1024 vals. 
-    // probably will run 4 times with input of 1024, and 16 times with input of 4096
+  for(int iteration =0; iteration < 2; iteration ++){
+    if (threadIdx.x ==0) { //If first in block,
+      startOfRows =  indiciesToNumber(i+iteration,  0, g.n); 
+      endOfRows = indiciesToNumber(i+iteration, g.n-1, g.n);
+    }
+      __syncthreads(); 
 
-    s_rows[copy_index-startOfRows] = g.adjacencyMatrix[copy_index];
 
-  }//copies all the rows needed for the 4*8 section of cells handled by the block. 
-  __syncthreads();//may not be needed? 
-  
-  // uint32_t efficientStartOfColumns = max(endOfRows, startOfColumns); // there may be overlap in what is needed, in that case, make use of the data 
-  // // we have already read from memory. remember for rows we need (i, 0) to (i +3, g.n), and for columns we need ((j, 0) to (j+7, 0))
-  // // if (j,0) comes before (i+3, g.n), then they actually overlap, and we can avoid duplicates. 
-  // for(copy_index = efficientStartOfColumns + threadIdx.x; copy_index <= endOfColumns; copy_index += THREADS_PER_BLOCK){
-  //   s_rows[copy_index-efficientStartOfColumns] = g.adjacencyMatrix[copy_index]; 
-  // }
-  // uint32_t startOfColumnsInShared = min(endOfRows-startOfRows +1, startOfColumns - startOfRows);
-  uint32_t startOfColumnsInShared  = endOfRows-startOfRows +1; //zero based
-  uint32_t shared_memory_index = startOfColumnsInShared + threadIdx.x;  //destination index, also zero based
-  for(copy_index = (startOfColumns) + threadIdx.x; copy_index <= endOfColumns; shared_memory_index += THREADS_PER_BLOCK,  copy_index += THREADS_PER_BLOCK){ 
-    // if(threadIdx.x == 1023){
-    //   printf("In cell (%d , %d ), Array index  %d, about to acces s_rows[%d], with copy_index = %d,  and endOfColumns at %d\n\n\n\n\n\n",
-    //                           i, j,     array_index,            (copy_index-startOfColumnsInShared), copy_index, endOfColumns);
+    int copy_index = startOfRows + threadIdx.x; 
+    //Start of rows is by block, and is based on the block number
+    for(  ; copy_index <= endOfRows; copy_index+= THREADS_PER_BLOCK ){// Plus number of threads per block for loop raking pattern, read the first 1024 vals, then next 1024 vals. 
+      // probably will run 4 times with input of 1024, and 16 times with input of 4096
+
+      s_rows[copy_index-startOfRows] = g.adjacencyMatrix[copy_index];
+
+    }//copies all the rows needed for the 4*8 section of cells handled by the block. 
+    __syncthreads();//may not be needed? 
+    
+    // uint32_t efficientStartOfColumns = max(endOfRows, startOfColumns); // there may be overlap in what is needed, in that case, make use of the data 
+    // // we have already read from memory. remember for rows we need (i, 0) to (i +3, g.n), and for columns we need ((j, 0) to (j+7, 0))
+    // // if (j,0) comes before (i+3, g.n), then they actually overlap, and we can avoid duplicates. 
+    // for(copy_index = efficientStartOfColumns + threadIdx.x; copy_index <= endOfColumns; copy_index += THREADS_PER_BLOCK){
+    //   s_rows[copy_index-efficientStartOfColumns] = g.adjacencyMatrix[copy_index]; 
     // }
-    s_rows[shared_memory_index] = g.adjacencyMatrix[copy_index]; 
-  }
-
-  // if(threadIdx.x ==0){
-  //     printf("Array index is %d, (%d, %d), Done loading everything we need from the columns \n", array_index, i, j); 
-  //   }
-
-  
-  __syncthreads(); 
-  int val =0; 
-  int mask = 0xffffffff;
-    auto lane = threadIdx.x % 32;
-    if(upperDiagonal( i,  j, g.n)){
-      for(int k =0; k +lane < g.n; k +=32){//loop raking again to ensure good reads. 
-        // if(threadIdx.x ==0){
-        //   printf("Array index is %d, (%d, %d), k is %d, val is %d\n", array_index, i, j, k, val); 
+    // uint32_t startOfColumnsInShared = min(endOfRows-startOfRows +1, startOfColumns - startOfRows);
+    uint32_t startOfColumnsInShared  = endOfRows-startOfRows +1; //zero based, but represents the address of the first column element
+    uint32_t shared_memory_index = startOfColumnsInShared + threadIdx.x;  //destination index, also zero based
+    if(iteration ==0){ //the columns only get copied in once :) 
+      for(copy_index = (startOfColumns) + threadIdx.x; copy_index <= endOfColumns; shared_memory_index += THREADS_PER_BLOCK,  copy_index += THREADS_PER_BLOCK){ 
+        // if(threadIdx.x == 1023){
+        //   printf("In cell (%d , %d ), Array index  %d, about to acces s_rows[%d], with copy_index = %d,  and endOfColumns at %d\n\n\n\n\n\n",
+        //                           i, j,     array_index,            (copy_index-startOfColumnsInShared), copy_index, endOfColumns);
         // }
-        // for cell (i,j) (warp) multiply (i, k) * (k, j) becomes (i, k) * (j, k)
-        val |= s_rows[indiciesToNumber(i, k+lane, g.n)-startOfRows] & s_rows[indiciesToNumber(j, k+lane, g.n)- startOfColumns + startOfColumnsInShared ];
-        val |= __any_sync(mask, val); //apparently __active_mask() only uses threads that are exactly available for ballot, but full mask will wait
-        if(val){//If we find any path, we can exit
-          // printf("Val is set to 1!\n"); 
-          break; // if any break then they all will break because they were all just given the same value for val
-          // While we don't technically have any point where we are collating the results, if any one of the rakes found a 1, we can exit, if we are in this one, 
-          // then that means the previous rake didn't have one either. 
-        }
-
-      } 
-    }else{
-      return; //whole warp would return or not
+        s_rows[shared_memory_index] = g.adjacencyMatrix[copy_index]; 
+      }
     }
 
-    if (i==j){
-    val =0; 
-  }
-  if((threadIdx.x)%32 ==0){
-  g.scratch[array_index] = val; // write to scratch to avoid race conditions.
-  g.scratch[indiciesToNumber(j, i, g.n)] = val;// Assign the reverse val as well
+    // if(threadIdx.x ==0){
+    //     printf("Array index is %d, (%d, %d), Done loading everything we need from the columns \n", array_index, i, j); 
+    //   }
+
+    
+    __syncthreads(); 
+    int val =0; 
+    int mask = 0xffffffff;
+      auto lane = threadIdx.x % 32;
+      if(upperDiagonal( i+iteration,  j, g.n)){
+        for(int k =0; k +lane < g.n; k +=32){//loop raking again to ensure good reads. 
+          // if(threadIdx.x ==0){
+          //   printf("Array index is %d, (%d, %d), k is %d, val is %d\n", array_index, i, j, k, val); 
+          // }
+          // for cell (i,j) (warp) multiply (i, k) * (k, j) becomes (i, k) * (j, k)
+          val |= s_rows[indiciesToNumber(i+iteration, k+lane, g.n)-startOfRows] & s_rows[indiciesToNumber(j, k+lane, g.n)- startOfColumns + startOfColumnsInShared ];
+          val |= __any_sync(mask, val);//Because val can either be 1 or zero, it itself is the predicate. This will be true if any thread has found 1
+           //apparently __active_mask() only uses threads that are exactly available for ballot, but full mask will wait
+          if(val){//If we find any path, we can exit
+            // printf("Val is set to 1!\n"); 
+            break; // if any break then they all will break because they were all just given the same value for val
+            // While we don't technically have any point where we are collating the results, if any one of the rakes found a 1, we can exit, if we are in this one, 
+            // then that means the previous rake didn't have one either. 
+          }
+
+        } 
+      }else{
+        return; //whole warp would return or not depending on if it is looking at a something upper diagonal or not. 
+      }
+
+      if (i==j){ // no two hop selfloops!
+        val =0; 
+      }
+    if((threadIdx.x)%32 ==0){//If I am lane 0. write my results back to 
+    g.scratch[indiciesToNumber( i+iteration, j, g.n)] = val; // write to scratch to avoid race conditions.
+    g.scratch[indiciesToNumber(j, i+iteration, g.n)] = val;// Assign the reverse val as well
+    }
   }
 //  __syncthreads(); 
   return;
