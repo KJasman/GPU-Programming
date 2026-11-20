@@ -120,7 +120,7 @@ void two_hop_reachability( DenseGraph g )
   const uint32_t THREADS_PER_BLOCK = THREADS_PER_CELL* CELLS_PER_BLOCK; 
 
   const uint32_t NUM_COLUMNS = CELLS_PER_BLOCK; 
-  const uint32_t NUM_ROWS = CELLS_PER_BLOCK/NUM_COLUMNS; 
+  // const uint32_t NUM_ROWS = CELLS_PER_BLOCK/NUM_COLUMNS; 
   const uint32_t array_index = th_id/THREADS_PER_CELL; // one warp per cell, integer division
   const int2 base_indicies = numberToIndicies( blockIdx.x * blockDim.x, g.n);
   const uint32_t base_array_index = (blockIdx.x * blockDim.x)/THREADS_PER_CELL;
