@@ -33,7 +33,7 @@ void run( DeviceGraph g, csc485b::a2::edge_t const * d_edges, std::size_t m )
 
     uint32_t const cells_per_block = threads_per_block_dense/threads_per_cell; 
     uint32_t const totalThreads = g.n * g.n * threads_per_cell ;
-    uint32_t const num_blocks_dense =  ( totalThreads + threads_per_block_dense - 1 ) / threads_per_block_dense;
+    uint32_t const num_blocks_dense =  ( totalThreads/2 + threads_per_block_dense - 1 ) / threads_per_block_dense;
 
     auto const build_start = std::chrono::high_resolution_clock::now();
     // uint32_t const data_size = 1; //So we remember that this is currently only for 8 bit operations 
@@ -58,6 +58,7 @@ void run( DeviceGraph g, csc485b::a2::edge_t const * d_edges, std::size_t m )
         //csc485b::a2::gpu::two_hop_reachability<<< num_blocks_dense, threads_per_block_dense , data_size+1>>>( g );
     
     }else{
+        
 
         csc485b::a2::gpu::two_hop_reachability<<< num_blocks_dense, threads_per_block_dense , data_size+1>>>( g );
     }

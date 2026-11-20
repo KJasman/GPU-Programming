@@ -112,7 +112,7 @@ void two_hop_reachability( DenseGraph g )
     int THREADS_PER_CELL = 32; 
     int CELLS_PER_BLOCK = blockDim.x/THREADS_PER_CELL; // dynamically set based on block size, but should be a multiple of 32.
     int const th_id = blockIdx.x * blockDim.x + threadIdx.x;
-  if(th_id >= g.n*g.n*THREADS_PER_CELL){
+  if(th_id >= g.n*g.n*THREADS_PER_CELL/2){
     return; 
   }
   const uint32_t THREADS_PER_BLOCK = THREADS_PER_CELL* CELLS_PER_BLOCK; 
