@@ -20,8 +20,11 @@ sanitize: build
 # 	compute-sanitizer --print-limit 5 --tool initcheck ./$(BIN) 
 
 
+#   make run ARGS="--kernel naive". Use to specify what kernel to run. If not specified, run all.
+ARGS       ?=
+
 run: build
-	./$(BIN)
+	./$(BIN) $(ARGS)
 
 # Nsight Systems
 # open with nsys-ui <generated-file>
