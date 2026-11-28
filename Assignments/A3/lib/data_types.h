@@ -10,7 +10,7 @@
 namespace csc485b {
 namespace a3      {
 
-    // need custom struct to overtload == for fastest comparisons
+// need custom struct to overtload == for fastest comparisons
 // May adjust what the actual size is, so template
 template<typename T>
 struct matrix{
