@@ -50,9 +50,9 @@ namespace csc485b {
 {   
     using namespace csc485b::a3;
     // same size: defined in gemm.h
-    constexpr std::size_t M = gemm::M;
-    constexpr std::size_t N = gemm::N;
-    constexpr std::size_t K = gemm::K;
+    constexpr std::size_t M = gemm::WMMA_M;
+    constexpr std::size_t N = gemm::WMMA_N;
+    constexpr std::size_t K = gemm::WMMA_K;
 
     // generate input: Unsure if we want this identical or not. For now different seed
     auto const A = generate_matrix( M, K, 0 );
