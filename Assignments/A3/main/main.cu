@@ -49,10 +49,16 @@ namespace csc485b {
  int main()
 {   
     using namespace csc485b::a3;
-    // same size: defined in gemm.h
-    constexpr std::size_t M = gemm::WMMA_M;
-    constexpr std::size_t N = gemm::WMMA_N;
-    constexpr std::size_t K = gemm::WMMA_K;
+    // Matrix sizes: 
+    // A = M x K
+    // B = K x N
+    // C = M x N
+    // I think needs to be multiple of 16, since wmma uses 16x16 tiles, otherwise we need to 
+    // handle odd tile sizes. Can probably do by 0-padding.
+    constexpr std::size_t M = 64;
+    constexpr std::size_t N = 32;
+    constexpr std::size_t K = 48;
+    static_assert( M % 16 == 0 && K % 16 == 0 && N % 16 == 0, "Must zero pad to use non multiples of 16" );
 
     // generate input: Unsure if we want this identical or not. For now different seed
     auto const A = generate_matrix( M, K, 0 );
@@ -71,13 +77,18 @@ namespace csc485b {
     // Warm up GPU -- need to think about how to do this more. For now focusing on functionality, skipped -- 
     
     
-    // select run. Boost's program options? TODO
+    // select run. Boost's program options? TODO, can just comment out undesired runs for now.
 
 
     // clock start
     auto const run_start = std::chrono::high_resolution_clock::now();
     // run picked
-    run_naive_wmma( d_A, d_B, d_C, M, N, K );
+    // Naive only works on 16x16x16
+    //run_naive_wmma( d_A, d_B, d_C, M, N, K );
+
+    // initial implementation of tiled wmma:
+    run_tiled_wmma_v1( d_A, d_B, d_C, M, N, K );
+
     // clock end
     cudaDeviceSynchronize();
     auto const run_end = std::chrono::high_resolution_clock::now();
@@ -91,7 +102,9 @@ namespace csc485b {
     
 
     // print input, output, and correctness
-    printf("Ran {%s} : %f ms, %s\n", "naive_wmma", runtime_ms, is_correct ? "correct" : "borked");
+    printf("Ran {%s} : %f ms, %s\n", "tiled_wmma_v1", runtime_ms, is_correct ? "correct" : "borked");
+    //printf("Ran {%s} : %f ms, %s\n", "naive_wmma", runtime_ms, is_correct ? "correct" : "borked");
+
     // Probably only want to print this sometimes, otherwise it's just a dump on big inputs.
     std::cout<<"A = "<< A << "\n";
     std::cout<<"B = "<< B << "\n";

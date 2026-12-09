@@ -47,7 +47,7 @@ namespace csc485b {
             }
             __global__
             void wmma_tiled_v1(half const * dA, half const * dB, float * dC, int M, int N, int K){
-                int const warps_per_block = blockDim.x / 32;
+                int const warps_per_block = blockDim.x / 32; // split block into warps
                 int const tile_row = blockIdx.y; 
                 // block * block size (warps) to get row of tile, then get warp within block
                 int const tile_col = blockIdx.x*warps_per_block + threadIdx.x / 32;
@@ -58,8 +58,21 @@ namespace csc485b {
 
                 // loop over K: one output tile per warp.
                 // matrix_load_sync to load A/B tiles, mma_sync to compute, matrix_store_sync to write C tile
+                fragment< matrix_a, WMMA_M, WMMA_N, WMMA_K, half, row_major> a_frag;
+                fragment< matrix_b, WMMA_M, WMMA_N, WMMA_K, half, row_major> b_frag;
+                fragment< accumulator, WMMA_M, WMMA_N, WMMA_K, float> c_frag;
                 
-
+                fill_fragment(c_frag, 0.0f); // zero output tile
+                for(int k=0; k<K; k+=WMMA_K){
+                    // Load A-tile
+                    load_matrix_sync(a_frag, dA + tile_row*WMMA_M*K + k, K);
+                    // Load B-tile
+                    load_matrix_sync(b_frag, dB + k*N + tile_col*WMMA_N, N);
+                    // Get C-tile
+                    mma_sync(c_frag, a_frag, b_frag, c_frag);
+                }
+                // done accumulating, write C-tile to g mem
+                store_matrix_sync(dC + tile_row*WMMA_M*N + tile_col*WMMA_N, c_frag, N, mem_row_major);
             }
 
         } // namespace gemm
@@ -68,9 +81,24 @@ namespace csc485b {
         // ignore the int parameters, should be matrix dimensions M, N, K
         // where A = MxK, B=KxN, C=MxN
         // Can maybe refactor this via templating?
+
+        // ONLY WORKS FOR 16x16x16 TILE, IGNORES M,N,K 
         void run_naive_wmma(half const * dA, half const * dB, float * dC, int, int, int ){
                 // 1 warp = 1 tile?
                 gemm::wmma_single_tile<<<1, 32>>>(dA, dB, dC);
             }
+
+        void run_tiled_wmma_v1(half const * dA, half const * dB, float * dC, int M, int N, int K){
+            using namespace gemm;
+            
+            int const tiles_down_C = (M + WMMA_M - 1) / WMMA_M;
+            int const tiles_across_C = (N + WMMA_N - 1) / WMMA_N;
+
+            dim3 const block(32); // 1 warp per block
+            // where x is tile column and y is tile row:
+            dim3 const grid(tiles_across_C, tiles_down_C); 
+
+            wmma_tiled_v1<<<grid, block>>>(dA, dB, dC, M, N, K);
+        }
     } // namespace a3
 } // namespace csc485b
