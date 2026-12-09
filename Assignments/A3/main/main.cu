@@ -91,7 +91,7 @@ namespace csc485b {
     
 
     // print input, output, and correctness
-    printf("Ran {%s} : %f ns, %s\n", "naive_wmma", runtime_ms, is_correct ? "correct" : "borked");
+    printf("Ran {%s} : %f ms, %s\n", "naive_wmma", runtime_ms, is_correct ? "correct" : "borked");
     // Probably only want to print this sometimes, otherwise it's just a dump on big inputs.
     std::cout<<"A = "<< A << "\n";
     std::cout<<"B = "<< B << "\n";

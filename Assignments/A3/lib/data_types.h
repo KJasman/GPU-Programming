@@ -38,7 +38,7 @@ struct matrix{
 };
 
 template <typename T>
-bool operator == (matrix<T> const & leftSide,  matrix<T> const & rightSide) {\
+bool operator == (matrix<T> const & leftSide,  matrix<T> const & rightSide) {
     // early return for size mismatch
     if(leftSide.rows != rightSide.rows || leftSide.cols != rightSide.cols) {
         return false;
