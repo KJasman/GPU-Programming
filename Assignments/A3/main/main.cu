@@ -10,43 +10,52 @@
 namespace csc485b {
     namespace a3{
 
-        // Review to make sure this is correct
-        __global__
-        void warm_the_gpu( int * data,  std::size_t num_elements )
-        {
-            int const th_id = blockIdx.x * blockDim.x + threadIdx.x;
-
-            // We know this will never be true, because of the data generator logic,
-            // but I doubt that the compiler will figure it out. Thus every element
-            // should be read, but none of them should be modified.
-            if( th_id < num_elements && data[ th_id ] > num_elements * 100 )
-            {
-                ++data[ th_id ]; // should not be possible.
-            }
-        }
-
         // real simple cpu implementation to compare correctness.
         // Unfortunately not the most naive, since we are using custom data structure
-        matrix< float > cpu_gemm( matrix< half > const & A, matrix< half > const & B )
+        // Anything with a conversion to float should work, accumulation is always fp32.
+        template < typename T >
+        matrix< float > cpu_gemm( matrix< T > const & A, matrix< T > const & B )
         {
-            matrix< float > C( A.rows, B.cols );
-            for( std::size_t r = 0; r < A.rows; r++ )
-            {
-                for( std::size_t c = 0; c < B.cols; c++ )
+            std::size_t const M = A.rows, K = A.cols, N = B.cols;
+
+            // init
+            std::vector< float > a( A.size() ), b( B.size() );
+                        
+            // convert whatever input type to float. 
+            for( std::size_t i = 0; i < a.size(); i++ ){
+                a[ i ] = static_cast< float >( A.data[ i ] );
+            }
+
+            for( std::size_t i = 0; i < b.size(); i++ ){
+                b[ i ] = static_cast< float >( B.data[ i ] );
+            }
+                
+            matrix< float > C( M, N );   
+
+            // vectorizes due to -03 ?
+            for( std::size_t r = 0; r < M; r++ )
+            {   
+                // point to a row of C, so update in place
+                float * c_row = &C.data[ r * N ];
+
+                // Get 1 element from A and multiply by all of row B for k loop
+                // then add to row of C. k shared by both A and B, so can single loop
+                for( std::size_t k = 0; k < K; k++ )
                 {
-                    float accumulate = 0.0f;
-                    for( std::size_t k = 0; k < A.cols; k++ )
-                    {
-                        accumulate += __half2float( A( r, k ) ) * __half2float( B( k, c ) );
-                    }
-                    C( r, c ) = accumulate;
+                    // a element at row * col + offset
+                    float const a_rk = a[ r * K + k ];
+                    // row of b
+                    float const * b_row = &b[ k * N ];
+                    for( std::size_t c = 0; c < N; c++ )
+                        c_row[ c ] += a_rk * b_row[ c ];
                 }
             }
             return C;
         }
     }
 }
- int main()
+
+int main()
 {   
     using namespace csc485b::a3;
     // Matrix sizes: 
@@ -79,9 +88,9 @@ namespace csc485b {
     CUDA_CALL( cudaMemcpy( d_A, A.data.data(), A.bytes(), cudaMemcpyHostToDevice ) );
     CUDA_CALL( cudaMemcpy( d_B, B.data.data(), B.bytes(), cudaMemcpyHostToDevice ) );
     
-    // Warm up GPU -- need to think about how to do this more. For now focusing on functionality, skipped -- 
-    
-    
+    // Warm up GPU -- this is quite quick, just run once before timing.
+    run_tiled_wmma_v3( d_A, d_B, d_C, M, N, K );
+    CUDA_CALL( cudaDeviceSynchronize() );
     // select run. Boost's program options? TODO, can just comment out undesired runs for now.
 
 
@@ -97,7 +106,7 @@ namespace csc485b {
 
 
     // clock end
-    cudaDeviceSynchronize();
+    CUDA_CALL(cudaDeviceSynchronize());
     auto const run_end = std::chrono::high_resolution_clock::now();
     // Copy back 
     matrix<float> C( M, N );
@@ -111,7 +120,7 @@ namespace csc485b {
 
     // print input, output, and correctness
     printf("Ran {%s} : %f ms, %s. Input sizes: A = %lu x %lu, B = %lu x %lu, result is %lu x %lu. \n Total multiplications needed %lux%lux%lu = %lu\n", "tiled_wmma_v3", runtime_ms, is_correct ? "correct" : "borked", M, K, K, N, M, N, M, N, K, M*N*K);
-    printf("For matrix muliplication, throughput = 2*M*K*N/time in seconds*10^-9 = %f GFLOPS over %f milliseconds, which is %f GFLOPS/SM (there are %d SMs)\n", 2*M*N*K/(runtime_ms*(1e9)), runtime_ms, (2*M*N*K/(runtime_ms*(1e9)))/numSMs, numSMs );
+    printf("For matrix muliplication, throughput = 2*M*K*N/time in seconds*10^-9 = %f GFLOPS over %f milliseconds, which is %f GFLOPS/SM (there are %d SMs)\n", 2*M*N*K/(runtime_ms*(1e6)), runtime_ms, (2*M*N*K/(runtime_ms*(1e6)))/numSMs, numSMs );
     // printf("Ran {%s} : %f ms, %s\n", "naive_wmma", runtime_ms, is_correct ? "correct" : "borked");
 
     // Probably only want to print this sometimes, otherwise it's just a dump on big inputs.
