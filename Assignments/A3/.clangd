@@ -1,0 +1,12 @@
+CompileFlags:
+  Remove:
+    - -forward-unknown-to-host-compiler
+    - --options-file*
+    - -arch=*
+    - --generate-code*
+    - -rdc=*
+    - -Xcompiler*
+  Add:
+    - --cuda-path=/opt/cuda
+    - --cuda-gpu-arch=sm_120
+    - --no-cuda-version-check
