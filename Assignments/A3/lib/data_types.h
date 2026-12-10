@@ -6,6 +6,7 @@
 #include <vector>
 #include <iostream>
 #include <sstream>
+#include <algorithm>
 
 namespace csc485b {
 namespace a3      {
@@ -36,21 +37,17 @@ struct matrix{
         return size() * sizeof(T);
     }
 };
-
+// algorithm implementation especially with -03 should vectorize,
+// if it continues to be a bottleneck thats probably the next best improvement.
 template <typename T>
-bool operator == (matrix<T> const & leftSide,  matrix<T> const & rightSide) {
-    // early return for size mismatch
-    if(leftSide.rows != rightSide.rows || leftSide.cols != rightSide.cols) {
+bool operator==(matrix<T> const& a, matrix<T> const& b) {
+    if (a.rows != b.rows || a.cols != b.cols) {
         return false;
     }
-    // elementwise comparison. There is probably a faster way of doing this. Meh? Not clocked.
-    for(std::size_t i = 0; i < leftSide.size(); i++) {
-        if(leftSide.data[i] != rightSide.data[i]) {
-            return false;
-        }
-    }
-    return true;
+    auto is_equal = std::equal(a.data.begin(), a.data.end(), b.data.begin());
+    return is_equal;
 }
+
 // print overload for nice format
 template <typename T>
 std::ostream & operator<<(std::ostream & os, matrix<T> const & mat){
