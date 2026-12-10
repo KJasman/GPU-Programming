@@ -55,22 +55,22 @@ namespace csc485b {
     // C = M x N
     // I think needs to be multiple of 16, since wmma uses 16x16 tiles, otherwise we need to 
     // handle odd tile sizes. Can probably do by 0-padding.
-    constexpr std::size_t M = 64;
-    constexpr std::size_t N = 32;
-    constexpr std::size_t K = 48;
+    constexpr std::size_t M = 1024; //64
+    constexpr std::size_t N = 1024;//32;
+    constexpr std::size_t K = 1024;//48;
     static_assert( M % 16 == 0 && K % 16 == 0 && N % 16 == 0, "Must zero pad to use non multiples of 16" );
 
     // generate input: Unsure if we want this identical or not. For now different seed
-    auto const A = generate_matrix( M, K, 0 );
+    auto const A = generate_matrix( M, K, 0 ); //half refers to half precision, not half a matrix
     auto const B = generate_matrix( K, N, 1);
     // Send input to GPU    
     half * d_A;
     half * d_B;
     float * d_C;
     // allocate device memoery to store input and output
-    CUDA_CALL( cudaMalloc( &d_A, A.bytes() ) );
-    CUDA_CALL( cudaMalloc( &d_B, B.bytes() ) );
-    CUDA_CALL( cudaMalloc( &d_C, M * N * sizeof( float ) ) );
+    CUDA_CALL( cudaMalloc( &d_A, A.bytes() ) );//Allocate space for A
+    CUDA_CALL( cudaMalloc( &d_B, B.bytes() ) ); //Allocate space for B
+    CUDA_CALL( cudaMalloc( &d_C, M * N * sizeof( float ) ) ); //Allocate space for C (we know its size but not its contents yet)
     CUDA_CALL( cudaMemcpy( d_A, A.data.data(), A.bytes(), cudaMemcpyHostToDevice ) );
     CUDA_CALL( cudaMemcpy( d_B, B.data.data(), B.bytes(), cudaMemcpyHostToDevice ) );
     
@@ -95,21 +95,23 @@ namespace csc485b {
     // Copy back 
     matrix<float> C( M, N );
     CUDA_CALL( cudaMemcpy( C.data.data(), d_C, C.bytes(), cudaMemcpyDeviceToHost ) );
-    double const runtime_ms = std::chrono::duration_cast< std::chrono::nanoseconds >( run_end - run_start ).count() / 1000000.0;
-    auto const c_cpu = cpu_gemm( A, B );
-    bool const is_correct = (C == c_cpu);
+    double const runtime_ms = std::chrono::duration_cast< std::chrono::nanoseconds >( run_end - run_start ).count() / 1000000.0; 
+    //Convert run time to ms from s(?)
+    auto const c_cpu = cpu_gemm( A, B ); 
+    bool const is_correct = (C == c_cpu);//Do we know that comparision works for comparing matricies?
 
     
 
     // print input, output, and correctness
-    printf("Ran {%s} : %f ms, %s\n", "tiled_wmma_v1", runtime_ms, is_correct ? "correct" : "borked");
-    //printf("Ran {%s} : %f ms, %s\n", "naive_wmma", runtime_ms, is_correct ? "correct" : "borked");
+    printf("Ran {%s} : %f ms, %s. Input sizes: A = %lu x %lu, B = %lu x %lu, result is %lu x %lu. Total multiplications needed %lux%lux%lu = %lu\n", "tiled_wmma_v1", runtime_ms, is_correct ? "correct" : "borked", M, K, K, N, M, N, M, N, K, M*N*K);
+    printf("For matrix muliplication, throughput = 2*M*K*N/time in seconds*10^-9 = %f GFLOPS over %f milliseconds\n", 2*M*N*K/(runtime_ms*(1e9)), runtime_ms );
+    // printf("Ran {%s} : %f ms, %s\n", "naive_wmma", runtime_ms, is_correct ? "correct" : "borked");
 
     // Probably only want to print this sometimes, otherwise it's just a dump on big inputs.
-    std::cout<<"A = "<< A << "\n";
-    std::cout<<"B = "<< B << "\n";
-    std::cout<<"C (GPU) = "<< C << "\n";
-    std::cout<<"C (CPU) = "<< c_cpu << "\n";
+    // std::cout<<"A = "<< A << "\n";
+    // std::cout<<"B = "<< B << "\n";
+    // std::cout<<"C (GPU) = "<< C << "\n";
+    // std::cout<<"C (CPU) = "<< c_cpu << "\n";
 
 
     // free

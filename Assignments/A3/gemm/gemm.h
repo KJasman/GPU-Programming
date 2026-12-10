@@ -27,8 +27,9 @@ namespace csc485b {
             __global__
             void wmma_single_tile(half const * A, half const * B, float * C){
                 // Set "fragments" to hold the input and output tiles
-                // Define operand on matriix A and B
-                fragment< matrix_a, WMMA_M, WMMA_N, WMMA_K, half, row_major> a_frag;
+                // Define operand on matrix A and B
+                //This doesn't actually assign anything, it just makes the fragments and tells them what sort of fragment they are
+                fragment< matrix_a, WMMA_M, WMMA_N, WMMA_K, half, row_major> a_frag;  
                 fragment< matrix_b, WMMA_M, WMMA_N, WMMA_K, half, row_major> b_frag;
                 fragment< accumulator, WMMA_M, WMMA_N, WMMA_K, float> c_frag;
 
@@ -52,7 +53,7 @@ namespace csc485b {
                 // block * block size (warps) to get row of tile, then get warp within block
                 int const tile_col = blockIdx.x*warps_per_block + threadIdx.x / 32;
                 // out of range 
-                if(tile_row * WMMA_M >=M || tile_col * WMMA_N >= N) {
+                if(tile_row * WMMA_M >=M || tile_col * WMMA_N >= N) { //Note, we will need to add edgecase handling here
                     return;
                 }
 
@@ -64,9 +65,17 @@ namespace csc485b {
                 
                 fill_fragment(c_frag, 0.0f); // zero output tile
                 for(int k=0; k<K; k+=WMMA_K){
-                    // Load A-tile
-                    load_matrix_sync(a_frag, dA + tile_row*WMMA_M*K + k, K);
+                    // Load A-tile 
+                    // (destination, pointer to data, size of row/col)
+                    // Load data from global memory lication + the row this fragment starts on * # of rows in grid * K = width of rows + a multiple of K as offset for each iteration
+                    load_matrix_sync(a_frag, dA + tile_row*(WMMA_M*K) + k, K);
+                    
+                    
                     // Load B-tile
+                    // B fragment is row major and starts at global memory address +
+                    // column number * # of columns in grid  + total number cols = N * iteration we are on * WMMA_K 
+
+                    // We may want this to be column major
                     load_matrix_sync(b_frag, dB + k*N + tile_col*WMMA_N, N);
                     // Get C-tile
                     mma_sync(c_frag, a_frag, b_frag, c_frag);
