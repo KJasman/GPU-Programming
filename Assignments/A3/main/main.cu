@@ -60,6 +60,11 @@ namespace csc485b {
     constexpr std::size_t K = 1024;//48;
     static_assert( M % 16 == 0 && K % 16 == 0 && N % 16 == 0, "Must zero pad to use non multiples of 16" );
 
+
+    int dev = 0, numSMs = 0;
+    cudaGetDevice(&dev);
+    cudaDeviceGetAttribute(&numSMs, cudaDevAttrMultiProcessorCount, dev);
+    // printf("SMs: %d\n", numSMs);
     // generate input: Unsure if we want this identical or not. For now different seed
     auto const A = generate_matrix( M, K, 0 ); //half refers to half precision, not half a matrix
     auto const B = generate_matrix( K, N, 1);
@@ -87,7 +92,9 @@ namespace csc485b {
     //run_naive_wmma( d_A, d_B, d_C, M, N, K );
 
     // initial implementation of tiled wmma:
-    run_tiled_wmma_v1( d_A, d_B, d_C, M, N, K );
+    // run_tiled_wmma_v1( d_A, d_B, d_C, M, N, K );
+    run_tiled_wmma_v3( d_A, d_B, d_C, M, N, K );
+
 
     // clock end
     cudaDeviceSynchronize();
@@ -103,8 +110,8 @@ namespace csc485b {
     
 
     // print input, output, and correctness
-    printf("Ran {%s} : %f ms, %s. Input sizes: A = %lu x %lu, B = %lu x %lu, result is %lu x %lu. Total multiplications needed %lux%lux%lu = %lu\n", "tiled_wmma_v1", runtime_ms, is_correct ? "correct" : "borked", M, K, K, N, M, N, M, N, K, M*N*K);
-    printf("For matrix muliplication, throughput = 2*M*K*N/time in seconds*10^-9 = %f GFLOPS over %f milliseconds\n", 2*M*N*K/(runtime_ms*(1e9)), runtime_ms );
+    printf("Ran {%s} : %f ms, %s. Input sizes: A = %lu x %lu, B = %lu x %lu, result is %lu x %lu. \n Total multiplications needed %lux%lux%lu = %lu\n", "tiled_wmma_v1", runtime_ms, is_correct ? "correct" : "borked", M, K, K, N, M, N, M, N, K, M*N*K);
+    printf("For matrix muliplication, throughput = 2*M*K*N/time in seconds*10^-9 = %f GFLOPS over %f milliseconds, which is %f GFLOPS/SM (there are %d SMs)\n", 2*M*N*K/(runtime_ms*(1e9)), runtime_ms, (2*M*N*K/(runtime_ms*(1e9)))/numSMs, numSMs );
     // printf("Ran {%s} : %f ms, %s\n", "naive_wmma", runtime_ms, is_correct ? "correct" : "borked");
 
     // Probably only want to print this sometimes, otherwise it's just a dump on big inputs.
