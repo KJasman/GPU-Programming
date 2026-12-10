@@ -133,11 +133,10 @@ namespace csc485b {
                 if(tile_row * WMMA_M >=M || tile_col * WMMA_N >= N) { //Note, we will need to add edgecase handling here
                     return;
                 }
-
                 // loop over K: one output tile per warp.
                 // matrix_load_sync to load A/B tiles, mma_sync to compute, matrix_store_sync to write C tile
                 fragment< matrix_a, WMMA_M, WMMA_N, WMMA_K, half, row_major> a_frag;
-                fragment< matrix_b, WMMA_M, WMMA_N, WMMA_K, half, col_major> b_frag;
+                fragment< matrix_b, WMMA_M, WMMA_N, WMMA_K, half, row_major> b_frag;
                 fragment< accumulator, WMMA_M, WMMA_N, WMMA_K, float> c_frag;
                 
                 fill_fragment(c_frag, 0.0f); // zero output tile
@@ -149,11 +148,12 @@ namespace csc485b {
                     
                     
                     // Load B-tile
+                    // B is NOT column major, shouldn't have tinkered with it
                     // B fragment is column major and starts at global memory address +
                     // column number * # of columns in grid  + total number cols = N * iteration we are on * WMMA_K 
 
-                    // load_matrix_sync(b_frag, dB + k*N + tile_col*WMMA_N, N);
-                    load_matrix_sync(b_frag, dB + k*K + tile_col*WMMA_N, K);
+                    load_matrix_sync(b_frag, dB + k*N + tile_col*WMMA_N, N);
+                    // load_matrix_sync(b_frag, dB + k + tile_col*(WMMA_N*K), K);
 
                     // Get C-tile
                     mma_sync(c_frag, a_frag, b_frag, c_frag);

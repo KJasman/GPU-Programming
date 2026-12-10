@@ -55,9 +55,9 @@ namespace csc485b {
     // C = M x N
     // I think needs to be multiple of 16, since wmma uses 16x16 tiles, otherwise we need to 
     // handle odd tile sizes. Can probably do by 0-padding.
-    constexpr std::size_t M = 1024; //64
-    constexpr std::size_t N = 1024;//32;
-    constexpr std::size_t K = 1024;//48;
+    constexpr std::size_t M = 4096; //64
+    constexpr std::size_t N = 4096;//32;
+    constexpr std::size_t K = 4096;//48;
     static_assert( M % 16 == 0 && K % 16 == 0 && N % 16 == 0, "Must zero pad to use non multiples of 16" );
 
 
@@ -110,7 +110,7 @@ namespace csc485b {
     
 
     // print input, output, and correctness
-    printf("Ran {%s} : %f ms, %s. Input sizes: A = %lu x %lu, B = %lu x %lu, result is %lu x %lu. \n Total multiplications needed %lux%lux%lu = %lu\n", "tiled_wmma_v1", runtime_ms, is_correct ? "correct" : "borked", M, K, K, N, M, N, M, N, K, M*N*K);
+    printf("Ran {%s} : %f ms, %s. Input sizes: A = %lu x %lu, B = %lu x %lu, result is %lu x %lu. \n Total multiplications needed %lux%lux%lu = %lu\n", "tiled_wmma_v3", runtime_ms, is_correct ? "correct" : "borked", M, K, K, N, M, N, M, N, K, M*N*K);
     printf("For matrix muliplication, throughput = 2*M*K*N/time in seconds*10^-9 = %f GFLOPS over %f milliseconds, which is %f GFLOPS/SM (there are %d SMs)\n", 2*M*N*K/(runtime_ms*(1e9)), runtime_ms, (2*M*N*K/(runtime_ms*(1e9)))/numSMs, numSMs );
     // printf("Ran {%s} : %f ms, %s\n", "naive_wmma", runtime_ms, is_correct ? "correct" : "borked");
 
