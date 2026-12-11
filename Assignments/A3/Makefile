@@ -16,11 +16,11 @@ build: $(BUILD_DIR)/CMakeCache.txt
 
 # enable --tool racecheck, synccheck, initcheck
 sanitize: build
-	compute-sanitizer --print-limit 5 ./$(BIN) 
-# 	compute-sanitizer --print-limit 5 --tool initcheck ./$(BIN) 
+		compute-sanitizer --print-limit 5 ./$(BIN) $(ARGS)
+# 	compute-sanitizer --print-limit 5 --tool initcheck ./$(BIN) $(ARGS)
 
 
-#   make run ARGS="--kernel naive". Use to specify what kernel to run. If not specified, run all.
+#   make run ARGS="-k v3 v4 --M 1024 --N 1024 --K 1024". No -k runs all kernels. See ./build/bin/a3 --help
 ARGS       ?=
 
 run: build
@@ -32,14 +32,14 @@ run: build
 nsys: build
 	mkdir -p $(PROF_DIR)
 	$(NSYS) profile --trace=cuda,nvtx --force-overwrite=true \
-		-o $(PROF_DIR)/a3 ./$(BIN)
+			-o $(PROF_DIR)/a3 ./$(BIN) $(ARGS)
 
 # Nsight Compute
 # need to pre-pend sudo
 ncu: build
 	mkdir -p $(PROF_DIR)
 	$(NCU) --set full --import-source yes -f \
-		-o $(PROF_DIR)/a3 ./$(BIN)
+		-o $(PROF_DIR)/a3 ./$(BIN) $(ARGS)
 
 clean:
 	rm -rf $(BUILD_DIR)
