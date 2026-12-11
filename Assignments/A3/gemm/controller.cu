@@ -81,7 +81,7 @@ namespace { // annonymous namespace
         return std::find( names.begin(), names.end(), name ) != names.end();
     }
 
-    // Runs every kernel Input `table` that appears Input `names`, all on the same inputs.
+    // run everey kernel in the table that is requested by name.
     template < typename Input, typename Output, std::size_t NumKernels >
     void run_suite( kernel_entry< Input, Output > const ( &table )[ NumKernels ],
                     std::vector< std::string > const & names,
