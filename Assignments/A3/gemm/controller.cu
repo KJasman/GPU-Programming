@@ -16,30 +16,47 @@ namespace csc485b::a3 {
 namespace { // annonymous namespace 
 
     // real simple cpu implementation to compare correctness.
-    // Converts inputs to acc_type first, then does an i-k-j loop so the inner loop vectorizes.
+    // Unfortunately not the most naive, since we are using custom data structure
+    // Default to float
     template < typename T, typename acc_type = float >
     matrix< acc_type > cpu_gemm( matrix< T > const & A, matrix< T > const & B )
     {
-        std::size_t const M = A.rows, K = A.cols, N = B.cols;
+            std::size_t const M = A.rows, K = A.cols, N = B.cols;
 
-        std::vector< acc_type > a( A.size() ), b( B.size() );
-        for( std::size_t i = 0; i < a.size(); i++ ) a[ i ] = static_cast< acc_type >( A.data[ i ] );
-        for( std::size_t i = 0; i < b.size(); i++ ) b[ i ] = static_cast< acc_type >( B.data[ i ] );
-
-        matrix< acc_type > C( M, N );
-        for( std::size_t r = 0; r < M; r++ )
-        {
-            acc_type * c_row = &C.data[ r * N ];
-            for( std::size_t k = 0; k < K; k++ )
-            {
-                acc_type const a_rk = a[ r * K + k ];
-                acc_type const * b_row = &b[ k * N ];
-                for( std::size_t c = 0; c < N; c++ )
-                    c_row[ c ] += a_rk * b_row[ c ];
+            // init
+            std::vector< acc_type > a( A.size() ), b( B.size() );
+                        
+            // convert whatever input type to float. 
+            for( std::size_t i = 0; i < a.size(); i++ ){
+                a[ i ] = static_cast< acc_type >( A.data[ i ] );
             }
+
+            for( std::size_t i = 0; i < b.size(); i++ ){
+                b[ i ] = static_cast< acc_type >( B.data[ i ] );
+            }
+                
+            matrix< acc_type > C( M, N );   
+
+            // vectorizes due to -03 ?
+            for( std::size_t r = 0; r < M; r++ )
+            {   
+                // point to a row of C, so update in place
+                acc_type * c_row = &C.data[ r * N ];
+
+                // Get 1 element from A and multiply by all of row B for k loop
+                // then add to row of C. k shared by both A and B, so can single loop
+                for( std::size_t k = 0; k < K; k++ )
+                {
+                    // a element at row * col + offset
+                    acc_type const a_rk = a[ r * K + k ];
+                    // row of b
+                    acc_type const * b_row = &b[ k * N ];
+                    for( std::size_t c = 0; c < N; c++ )
+                        c_row[ c ] += a_rk * b_row[ c ];
+                }
+            }
+            return C;
         }
-        return C;
-    }
 
     template < typename Input, typename Output >
     struct kernel_entry
@@ -49,7 +66,7 @@ namespace { // annonymous namespace
         bool only_16x16x16;   // naive kernel ignores M/N/K and does a single tile
     };
 
-    // ---- Register kernels here, grouped by (input, output) type ----
+    // Register kernels here. Group by int of fp
     kernel_entry< half, float > const fp16_kernels[] = {
         { "naive", run_naive_wmma,    true  },
         { "v1",    run_tiled_wmma_v1, false },
