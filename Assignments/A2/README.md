@@ -1,4 +1,4 @@
-# Pseudocode for each section
+# Pseudocode for each section - Not changing it since it is well after the deadline, but heads up, this is an older attempt at the algorithm, and while it does seem relatively close, I don't think our code does exactly this. 
 
 If E > (threshold based on V):
 then this is a dense graph, (else, treat as sparse graph) and we need to make an adjacency matrix from the list of edges. 
@@ -31,6 +31,8 @@ Then, instead of assigning a chunk of an array to a block, we instead assign a h
 here we just do number = i * v + j. 
 
 ## number --> (i, j) 
+i = number/V
+j = number % V
 
 j = number % V
 i = (int)(number / V ) (integer division)
